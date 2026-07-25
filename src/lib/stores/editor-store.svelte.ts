@@ -7,7 +7,6 @@ import {
 	deriveLocations,
 	deriveOutline,
 	deriveScenes,
-	documentWordCount,
 	estimateElementPages,
 	proseMirrorToDocument,
 	proseMirrorToElements,
@@ -39,8 +38,15 @@ import {
 	type InterchangeImportFormat,
 	type InterchangeImportResult
 } from '$lib/screenplay/interchange';
+import {
+	findMatches,
+	replaceAllMatches,
+	replaceMatch,
+	type SearchMatch
+} from '$lib/screenplay/search';
+import { WritingSessionTracker } from '$lib/editor/writing-session-tracker.svelte';
 import type { JSONContent } from '@tiptap/core';
-import { documentsRepo, snapshotsRepo, sessionsRepo, type WritingSession } from '$lib/db';
+import { documentsRepo, snapshotsRepo } from '$lib/db';
 import { projectSchema, type Project } from '$lib/project/types';
 import type { WritingMode } from '$lib/project/types';
 import { NAMED_DRAFT_NAME_MAX_LENGTH, type RevisionColor } from '$lib/screenplay/revision-colors';
@@ -83,11 +89,7 @@ export interface SelectionInfo {
 	cursorOffset: number;
 }
 
-export interface SearchMatch {
-	elementId: string;
-	start: number;
-	length: number;
-}
+export type { SearchMatch };
 
 export type InsertSceneDraftSessionResult =
 	{ ok: true; firstElementId: string | null } | { ok: false; error: string };
@@ -103,7 +105,6 @@ function safetySnapshotLabel(prefix: string, subject: string): string {
 const AUTOSAVE_DELAY_MS = 800;
 const STATISTICS_DELAY_MS = 180;
 const AUTOSNAPSHOT_REVISION_INTERVAL = 40;
-const SESSION_IDLE_MS = 60_000;
 
 /**
  * The single source of truth for an open project. It owns the canonical
@@ -140,13 +141,15 @@ export class EditorSession {
 		activeIndex: 0
 	});
 
-	sessionTotals = $state({
-		totalActiveMs: 0,
-		todayActiveMs: 0,
-		wordsAddedToday: 0,
-		pagesAddedToday: 0
-	});
-	currentSessionMs = $state(0);
+	private readonly sessionTracker: WritingSessionTracker;
+
+	get sessionTotals() {
+		return this.sessionTracker.totals;
+	}
+
+	get currentSessionMs(): number {
+		return this.sessionTracker.currentSessionMs;
+	}
 
 	elementPages = $derived<ReadonlyMap<string, number>>(estimateElementPages(this.document));
 	scenes = $derived<DerivedScene[]>(deriveScenes(this.document, this.elementPages));
@@ -154,7 +157,7 @@ export class EditorSession {
 	locations = $derived<DerivedLocation[]>(deriveLocations(this.document, this.scenes));
 	characters = $derived<CharacterUsage[]>(collectCharacterUsage(this.document));
 	statistics = $state<DocumentStatistics>() as DocumentStatistics;
-	searchMatches = $derived<SearchMatch[]>(this.computeMatches());
+	searchMatches = $derived<SearchMatch[]>(findMatches(this.document, this.search));
 
 	private bridge: EditorBridge | null = null;
 	private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -166,16 +169,11 @@ export class EditorSession {
 	private disposed = false;
 	private disposePromise: Promise<void> | null = null;
 
-	private session: WritingSession | null = null;
-	private lastWordCount = 0;
-	private lastActivityAt = 0;
-	private sessionScenes: Record<string, true> = {};
-
 	constructor(project: Project, document: ScriptDocument) {
 		this.project = project;
 		this.document = document;
 		this.lastSavedAt = project.updatedAt;
-		this.lastWordCount = documentWordCount(document);
+		this.sessionTracker = new WritingSessionTracker(project.id, document);
 		this.refreshStatistics();
 	}
 
@@ -338,7 +336,7 @@ export class EditorSession {
 				this.statisticsTimer = null;
 			}
 			const stats = this.refreshStatistics(document);
-			if (this.session) this.session.pageCountEnd = stats.pages;
+			this.sessionTracker.recordPageCount(stats.pages);
 			const updatedProject = projectSchema.parse({
 				...project,
 				pageCount: stats.pages,
@@ -363,7 +361,7 @@ export class EditorSession {
 				);
 			}
 			try {
-				await this.flushSession();
+				await this.sessionTracker.flush();
 			} catch (error) {
 				logInternalError('session-save', error);
 			}
@@ -439,7 +437,7 @@ export class EditorSession {
 
 	private replaceDocument(next: ScriptDocument, reload: boolean): void {
 		this.document = next;
-		this.lastWordCount = documentWordCount(next);
+		this.sessionTracker.resetWordBaseline(next);
 		// The editor reloads from the document without emitting an update, so no
 		// echo needs to be suppressed here.
 		if (reload) this.reloadToken += 1;
@@ -710,7 +708,7 @@ export class EditorSession {
 		await this.saveNow();
 		if (this.saveFailed()) {
 			this.document = before;
-			this.lastWordCount = documentWordCount(before);
+			this.sessionTracker.resetWordBaseline(before);
 			this.reloadToken += 1;
 			this.changeVersion = this.savedVersion;
 			this.saveStatus = 'saved';
@@ -778,22 +776,6 @@ export class EditorSession {
 
 	// Find and replace operates on the canonical document.
 
-	private computeMatches(): SearchMatch[] {
-		const query = this.search.query;
-		if (query.length === 0) return [];
-		const matches: SearchMatch[] = [];
-		const needle = this.search.caseSensitive ? query : query.toLowerCase();
-		for (const element of [...this.document.elements].sort((a, b) => a.position - b.position)) {
-			const haystack = this.search.caseSensitive ? element.text : element.text.toLowerCase();
-			let index = haystack.indexOf(needle);
-			while (index !== -1) {
-				matches.push({ elementId: element.id, start: index, length: query.length });
-				index = haystack.indexOf(needle, index + Math.max(1, query.length));
-			}
-		}
-		return matches;
-	}
-
 	setSearch(query: string, caseSensitive: boolean): void {
 		this.search = { ...this.search, query, caseSensitive, activeIndex: 0 };
 		this.revealActiveMatch();
@@ -833,36 +815,14 @@ export class EditorSession {
 	replaceCurrent(): void {
 		const match = this.searchMatches[this.search.activeIndex];
 		if (!match) return;
-		const elements = replaceElement(this.document.elements, match.elementId, (element) => ({
-			...element,
-			text:
-				element.text.slice(0, match.start) +
-				this.search.replacement +
-				element.text.slice(match.start + match.length)
-		}));
+		const elements = replaceMatch(this.document, match, this.search.replacement);
 		this.replaceDocument(buildDocument(this.document, elements), true);
 	}
 
 	replaceAll(): number {
 		const matches = this.searchMatches;
 		if (matches.length === 0) return 0;
-		const byElement: Record<string, SearchMatch[]> = {};
-		for (const match of matches) {
-			(byElement[match.elementId] ??= []).push(match);
-		}
-		let elements = [...this.document.elements];
-		for (const [elementId, elementMatches] of Object.entries(byElement)) {
-			elements = replaceElement(elements, elementId, (element) => {
-				let text = element.text;
-				for (const match of [...elementMatches].sort((a, b) => b.start - a.start)) {
-					text =
-						text.slice(0, match.start) +
-						this.search.replacement +
-						text.slice(match.start + match.length);
-				}
-				return { ...element, text };
-			});
-		}
+		const elements = replaceAllMatches(this.document, matches, this.search.replacement);
 		this.replaceDocument(buildDocument(this.document, elements), true);
 		return matches.length;
 	}
@@ -871,63 +831,23 @@ export class EditorSession {
 
 	startSession(): void {
 		if (this.disposed) return;
-		const now = nowIso();
-		this.session = {
-			id: generateId(),
-			projectId: this.project.id,
-			startedAt: now,
-			endedAt: null,
-			activeMs: 0,
-			wordsAdded: 0,
-			wordsRemoved: 0,
-			scenesEdited: 0,
-			pageCountStart: this.statistics.pages,
-			pageCountEnd: this.statistics.pages
-		};
-		this.lastActivityAt = Date.now();
-		this.currentSessionMs = 0;
-		this.sessionScenes = {};
-		void this.refreshSessionTotals();
+		this.sessionTracker.start(this.statistics.pages);
 	}
 
 	private trackActivity(next: ScriptDocument): void {
 		if (this.disposed) return;
-		if (!this.session) this.startSession();
-		if (!this.session) return;
-		const now = Date.now();
-		const elapsed = now - this.lastActivityAt;
-		if (elapsed < SESSION_IDLE_MS) this.session.activeMs += elapsed;
-		this.lastActivityAt = now;
-		this.currentSessionMs = this.session.activeMs;
-
-		const words = documentWordCount(next);
-		const delta = words - this.lastWordCount;
-		if (delta > 0) this.session.wordsAdded += delta;
-		else if (delta < 0) this.session.wordsRemoved += -delta;
-		this.lastWordCount = words;
-
-		if (this.selection.sceneId) this.sessionScenes[this.selection.sceneId] = true;
-		this.session.scenesEdited = Object.keys(this.sessionScenes).length;
-	}
-
-	private async flushSession(): Promise<void> {
-		if (this.disposed || !this.session) return;
-		await sessionsRepo.saveSession(this.session);
-		await this.refreshSessionTotals();
+		this.sessionTracker.track(next, this.selection.sceneId, this.statistics.pages);
 	}
 
 	async endSession(): Promise<void> {
 		if (this.disposed) return;
-		if (this.session) {
-			this.session.endedAt = nowIso();
-			await sessionsRepo.saveSession(this.session);
-		}
+		await this.sessionTracker.end();
 		if (this.saveStatus === 'unsaved' || this.saveTimer) await this.saveNow();
 	}
 
 	async refreshSessionTotals(): Promise<void> {
 		if (this.disposed) return;
-		this.sessionTotals = await sessionsRepo.computeSessionTotals(this.project.id);
+		await this.sessionTracker.refreshTotals();
 	}
 
 	private saveFailed(): boolean {
@@ -952,7 +872,7 @@ export class EditorSession {
 			this.statisticsTimer = null;
 		}
 		this.bridge = null;
-		this.session = null;
+		this.sessionTracker.stop();
 		const inFlight = this.saveInFlight;
 		this.disposePromise = (async () => {
 			if (inFlight) await inFlight;
