@@ -14,6 +14,7 @@ import { parseSceneHeading } from './scene-heading';
 import { scriptDocumentSchema } from './schemas';
 import { TITLE_PAGE_FIELDS, type TitlePageFieldName } from './constants';
 import type { ScreenplayElement, ScriptDocument, TitlePageFieldElement } from './types';
+import { generateId } from '$lib/util/id';
 
 const FDX_PARAGRAPH_TYPES = {
 	scene_heading: 'Scene Heading',
@@ -59,13 +60,6 @@ export interface FdxParseOptions {
 }
 
 export type FdxImportResult = { ok: true; document: ScriptDocument } | { ok: false; error: string };
-
-function generateId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `id-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
 
 function xmlName(name: string): string {
 	const separator = name.lastIndexOf(':');

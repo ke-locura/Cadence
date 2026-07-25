@@ -17,13 +17,7 @@ import {
 import { parseSceneHeading, hasScenePrefix } from './scene-heading';
 import { scriptDocumentSchema } from './schemas';
 import type { ScreenplayElement, ScriptDocument } from './types';
-
-function generateId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `id-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
+import { generateId } from '$lib/util/id';
 
 const TITLE_KEY_MAP: Record<string, TitlePageFieldName> = {
 	title: 'title',

@@ -1,16 +1,10 @@
 import { getDb } from '../cadence-db';
 import type { ProjectNote } from '$lib/project/types';
+import { generateId } from '$lib/util/id';
 
 const stagedNotes = new Map<string, string>();
 const writeEpochs = new Map<string, number>();
 const writeQueues = new Map<string, Promise<ProjectNote | undefined>>();
-
-function generateId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `note-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
 
 /** Project notes are stored one record per project, keyed by project id. */
 export async function getNote(projectId: string): Promise<ProjectNote | undefined> {

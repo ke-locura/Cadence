@@ -18,15 +18,9 @@ import type {
 	ScriptDocument,
 	TitlePageFieldElement
 } from './types';
+import { generateId } from '$lib/util/id';
 
 const ELEMENT_TYPE_SET = new Set<string>(ELEMENT_TYPES);
-
-function generateId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `id-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
 
 function coerceType(value: unknown): ElementType {
 	return typeof value === 'string' && ELEMENT_TYPE_SET.has(value)

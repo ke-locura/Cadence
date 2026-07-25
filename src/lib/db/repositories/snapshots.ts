@@ -9,13 +9,7 @@ import {
 	parseOptionalRevisionColor,
 	type RevisionColor
 } from '$lib/screenplay/revision-colors';
-
-function generateId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `snap-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
+import { generateId } from '$lib/util/id';
 
 export interface CreateSnapshotInput {
 	document: ScriptDocument;

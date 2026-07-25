@@ -17,13 +17,7 @@ import {
 	type ProjectStatus
 } from '$lib/project/types';
 import { createDefaultWorkspaceRecord } from '$lib/workspace/schema';
-
-function generateId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `id-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
+import { generateId } from '$lib/util/id';
 
 export interface CreateProjectInput {
 	title: string;

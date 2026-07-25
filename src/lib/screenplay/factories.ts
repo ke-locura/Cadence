@@ -24,13 +24,7 @@ import type {
 	TitlePageFieldMetadata,
 	TransitionElement
 } from './types';
-
-function generateId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `id-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
+import { generateId } from '$lib/util/id';
 
 function nowIso(): string {
 	return new Date().toISOString();

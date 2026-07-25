@@ -4,6 +4,7 @@ import { sortElementsByPosition } from './guards';
 import { parseSceneHeading } from './scene-heading';
 import { screenplayElementSchema } from './schemas';
 import type { SceneHeadingMetadata, ScreenplayElement, ScriptDocument } from './types';
+import { generateId } from '$lib/util/id';
 
 export interface SceneRange {
 	/** Stable scene key: the explicit scene id, or the heading id for legacy/null-linked scenes. */
@@ -74,13 +75,6 @@ export interface InsertSceneDraftResult {
 }
 
 export type ScenePlacement = 'before' | 'after';
-
-function generateId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `scene-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
 
 function operationTimestamp(options: SceneOperationOptions): string {
 	return options.timestamp ?? new Date().toISOString();

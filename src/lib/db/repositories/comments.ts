@@ -10,13 +10,7 @@ import {
 	type ValidatedCreateScriptCommentInput
 } from '$lib/comments/types';
 import type { ScriptDocument, ScreenplayElement } from '$lib/screenplay';
-
-function generateId(): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `comment-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
-}
+import { generateId } from '$lib/util/id';
 
 function currentIso(): string {
 	return new Date().toISOString();

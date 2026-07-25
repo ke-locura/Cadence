@@ -13,7 +13,7 @@
 	} from '$lib/project/types';
 	import { DRAFTING_STYLE_SAMPLE_LIMIT, DRAFTING_STYLE_SAMPLE_TEXT_LIMIT } from '$lib/screenplay';
 	import type { EditorSession } from '$lib/stores/editor-store.svelte';
-	import { generateId } from '$lib/util/time';
+	import { generateId } from '$lib/util/id';
 
 	interface Props {
 		session: EditorSession;

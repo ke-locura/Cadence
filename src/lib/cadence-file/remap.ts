@@ -1,3 +1,4 @@
+import { generateId } from '$lib/util/id';
 import type { ScreenplayElement } from '$lib/screenplay/types';
 import { CadenceFileError } from './errors';
 import type { CadenceArchiveBundle, CadenceArchiveBundleInput, CadenceScreenplay } from './schemas';
@@ -48,11 +49,8 @@ interface IdMaps {
 	comments: Map<string, string>;
 }
 
-function defaultIdFactory(kind: CadenceCopyIdKind): string {
-	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-		return crypto.randomUUID();
-	}
-	return `${kind}-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+function defaultIdFactory(): string {
+	return generateId();
 }
 
 function add(set: Set<string>, value: string | null | undefined): void {

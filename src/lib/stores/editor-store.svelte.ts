@@ -40,7 +40,8 @@ import { documentsRepo, snapshotsRepo, sessionsRepo, type WritingSession } from 
 import { projectSchema, type Project } from '$lib/project/types';
 import type { WritingMode } from '$lib/project/types';
 import { NAMED_DRAFT_NAME_MAX_LENGTH, type RevisionColor } from '$lib/screenplay/revision-colors';
-import { generateId, nowIso } from '$lib/util/time';
+import { generateId } from '$lib/util/id';
+import { nowIso } from '$lib/util/time';
 import { logInternalError, storageFailureMessage } from '$lib/util/logging';
 import type { DraftScenePreview } from '$lib/scene-draft';
 
