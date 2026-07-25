@@ -2,7 +2,13 @@
 	import Card from '$lib/components/ui/Card.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
-	import { statusMeta, type Project } from '$lib/data/projects';
+	import {
+		formatCardLabel,
+		relativeTime,
+		runtimeLabel,
+		statusMeta,
+		type Project
+	} from '$lib/project/types';
 	import { safeViewTransitionName } from '$lib/util/view-transitions';
 
 	interface Props {
@@ -13,6 +19,9 @@
 	let { project, onOpen }: Props = $props();
 
 	const status = $derived(statusMeta[project.status]);
+	const format = $derived(formatCardLabel[project.format]);
+	const runtime = $derived(runtimeLabel(project.estimatedRuntimeMinutes));
+	const lastEdited = $derived(relativeTime(project.updatedAt));
 	const transitionName = $derived(safeViewTransitionName('cadence-project-card', project.id));
 </script>
 
@@ -27,7 +36,7 @@
 			</h3>
 		</div>
 
-		<p class="pcard__format">{project.format}</p>
+		<p class="pcard__format">{format}</p>
 
 		<details class="pcard__details">
 			<summary>Details</summary>
@@ -38,11 +47,11 @@
 				</div>
 				<div class="pcard__meta-item">
 					<dt>Runtime</dt>
-					<dd>{project.estimatedRuntime}</dd>
+					<dd>{runtime}</dd>
 				</div>
 				<div class="pcard__meta-item">
 					<dt>Edited</dt>
-					<dd>{project.lastEdited}</dd>
+					<dd>{lastEdited}</dd>
 				</div>
 			</dl>
 		</details>

@@ -1,6 +1,6 @@
 import { documentsRepo, getDb, projectsRepo, snapshotsRepo } from '$lib/db';
 import { getTemplate } from '$lib/data/project-templates';
-import { projects as sampleProjects, type Project as SampleProject } from '$lib/data/projects';
+import { sampleProjects, type SampleProjectSeed } from '$lib/data/sample-projects';
 import {
 	createTitlePageField,
 	reindexPositions,
@@ -270,44 +270,23 @@ export async function duplicateProjectWithDocument(
 	return project;
 }
 
-const SAMPLE_FORMAT: Record<string, ProjectFormat> = {
-	Feature: 'feature',
-	'Short Film': 'short_film',
-	'TV Pilot': 'tv_episode',
-	'Limited Series': 'tv_episode'
-};
-
-const SAMPLE_STATUS: Record<string, ProjectStatus> = {
-	draft: 'draft',
-	'in-revision': 'in-revision',
-	complete: 'complete'
-};
-
 /** Seed a canonical project and document for one of the dashboard samples. */
 async function seedSampleProject(
-	sample: SampleProject
+	sample: SampleProjectSeed
 ): Promise<{ project: Project; document: ScriptDocument }> {
-	const format = SAMPLE_FORMAT[sample.format] ?? 'feature';
-	const now = new Date().toISOString();
 	const documentId = generateId();
-	const document = getTemplate(format).build({
+	const document = getTemplate(sample.format).build({
 		projectId: sample.id,
 		documentId,
 		title: sample.title
 	});
-	const project: Project = {
-		id: sample.id,
-		title: sample.title,
-		format,
-		status: SAMPLE_STATUS[sample.status] ?? 'draft',
+	const project = projectSchema.parse({
+		...sample,
 		writingMode: 'bound',
 		createdAt: sample.updatedAt,
-		updatedAt: sample.updatedAt,
-		lastOpenedAt: now,
-		documentId,
-		pageCount: sample.pageCount,
-		estimatedRuntimeMinutes: Number.parseInt(sample.estimatedRuntime, 10) || 0
-	};
+		lastOpenedAt: new Date().toISOString(),
+		documentId
+	});
 	await documentsRepo.saveDocument(document);
 	await projectsRepo.saveProject(project);
 	return { project, document };

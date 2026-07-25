@@ -12,14 +12,8 @@
 	import CadenceImportPreviewDialog from '$lib/components/project/CadenceImportPreviewDialog.svelte';
 	import { CADENCE_ARCHIVE_LIMITS } from '$lib/cadence-file/constants';
 	import type { ReadCadenceArchiveResult } from '$lib/cadence-file';
-	import {
-		getRecentProjects,
-		getMostRecentlyEdited,
-		type Project,
-		type ProjectFormat
-	} from '$lib/data/projects';
 	import { listStoredProjects } from '$lib/stores/project-store';
-	import { relativeTime, runtimeLabel, type Project as StoredProject } from '$lib/project/types';
+	import { relativeTime, type Project } from '$lib/project/types';
 	import { runViewTransition } from '$lib/util/view-transitions';
 	import { logInternalError } from '$lib/util/logging';
 
@@ -27,7 +21,7 @@
 	let showCreate = $state(false);
 	let hydrated = $state(false);
 	let loadError = $state('');
-	let displayProjects = $state<Project[]>([]);
+	let projects = $state<Project[]>([]);
 	let cadenceFileInput = $state<HTMLInputElement>();
 	let pendingCadence = $state<ReadCadenceArchiveResult | null>(null);
 	let cadenceCanReplace = $state(false);
@@ -35,34 +29,12 @@
 	let cadenceImportError = $state<string | null>(null);
 	let projectFileError = $state('');
 
-	const DISPLAY_FORMAT: Record<StoredProject['format'], ProjectFormat> = {
-		feature: 'Feature',
-		short_film: 'Short Film',
-		tv_episode: 'TV Pilot',
-		blank: 'Screenplay'
-	};
-
-	function toDisplay(project: StoredProject): Project {
-		return {
-			id: project.id,
-			title: project.title,
-			format: DISPLAY_FORMAT[project.format],
-			status: project.status,
-			pageCount: project.pageCount,
-			estimatedRuntime: runtimeLabel(project.estimatedRuntimeMinutes),
-			lastEdited: relativeTime(project.updatedAt),
-			updatedAt: project.updatedAt
-		};
-	}
-
 	async function hydrateProjects(): Promise<void> {
 		hydrated = false;
 		loadError = '';
 		try {
 			const stored = await listStoredProjects();
-			displayProjects = stored
-				.map(toDisplay)
-				.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+			projects = stored.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 		} catch (error) {
 			logInternalError('dashboard-load', error);
 			loadError = error instanceof Error ? error.message : 'Local projects could not be loaded.';
@@ -73,11 +45,13 @@
 
 	onMount(hydrateProjects);
 
-	const recent = $derived(getRecentProjects(displayProjects, 3));
-	const mostRecent = $derived(getMostRecentlyEdited(displayProjects));
+	// `hydrateProjects` sorts newest first, so the head of the list is already
+	// the recency order the dashboard wants.
+	const recent = $derived(projects.slice(0, 3));
+	const mostRecent = $derived(projects[0]);
 
 	const filtered = $derived(
-		displayProjects.filter((p) => p.title.toLowerCase().includes(search.trim().toLowerCase()))
+		projects.filter((p) => p.title.toLowerCase().includes(search.trim().toLowerCase()))
 	);
 
 	function openProject(project: Project) {
@@ -88,7 +62,7 @@
 		showCreate = true;
 	}
 
-	function onProjectCreated(project: StoredProject) {
+	function onProjectCreated(project: Project) {
 		void runViewTransition(() => goto(resolve('/projects/[projectId]', { projectId: project.id })));
 	}
 
@@ -194,11 +168,11 @@
 
 			{#if hydrated}
 				<p class="page__summary">
-					{displayProjects.length}
-					{displayProjects.length === 1 ? 'project' : 'projects'}
+					{projects.length}
+					{projects.length === 1 ? 'project' : 'projects'}
 					{#if mostRecent}
 						<span class="page__summary-dot" aria-hidden="true">·</span>
-						Last edited {mostRecent.lastEdited}
+						Last edited {relativeTime(mostRecent.updatedAt)}
 					{/if}
 				</p>
 			{:else}
@@ -216,7 +190,7 @@
 						<p>{loadError}</p>
 						<button type="button" onclick={hydrateProjects}>Retry</button>
 					</div>
-				{:else if displayProjects.length > 0 && filtered.length === 0}
+				{:else if projects.length > 0 && filtered.length === 0}
 					<div class="page__no-results" role="status">
 						<p>No projects match “{search.trim()}”.</p>
 						<button type="button" onclick={() => (search = '')}>Clear search</button>

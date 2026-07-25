@@ -1,6 +1,12 @@
 <script lang="ts">
 	import Badge from '$lib/components/ui/Badge.svelte';
-	import { statusMeta, type Project } from '$lib/data/projects';
+	import {
+		formatCardLabel,
+		relativeTime,
+		runtimeLabel,
+		statusMeta,
+		type Project
+	} from '$lib/project/types';
 
 	interface Props {
 		projects: Project[];
@@ -19,14 +25,16 @@
 					<button type="button" class="recent__row" onclick={() => onOpen?.(project)}>
 						<span class="recent__main">
 							<span class="recent__title">{project.title}</span>
-							<span class="recent__sub">{project.format} · {project.estimatedRuntime}</span>
+							<span class="recent__sub">
+								{formatCardLabel[project.format]} · {runtimeLabel(project.estimatedRuntimeMinutes)}
+							</span>
 						</span>
 						<span class="recent__badge">
 							<Badge variant={statusMeta[project.status].badge} dot>
 								{statusMeta[project.status].label}
 							</Badge>
 						</span>
-						<span class="recent__edited">{project.lastEdited}</span>
+						<span class="recent__edited">{relativeTime(project.updatedAt)}</span>
 					</button>
 				</li>
 			{/each}

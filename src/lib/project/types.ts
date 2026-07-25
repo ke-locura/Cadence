@@ -83,11 +83,25 @@ export type ProjectNote = z.infer<typeof projectNoteSchema>;
 
 type FormatMeta = { label: string; note: string | null };
 
+/** Names the template being chosen. Used where the writer picks a format. */
 export const formatMeta: Record<ProjectFormat, FormatMeta> = {
 	blank: { label: 'Blank Screenplay', note: null },
 	feature: { label: 'Feature Film', note: null },
 	tv_episode: { label: 'TV Episode', note: null },
 	short_film: { label: 'Short Film', note: null }
+};
+
+/**
+ * Names what a project *is*, for dashboard cards and rows. Deliberately shorter
+ * than `formatMeta`, which names the template a writer picks: a card reading
+ * "Blank Screenplay" would describe how the project started rather than what it
+ * now contains.
+ */
+export const formatCardLabel: Record<ProjectFormat, string> = {
+	blank: 'Screenplay',
+	feature: 'Feature',
+	tv_episode: 'TV Pilot',
+	short_film: 'Short Film'
 };
 
 export type StatusBadgeVariant = 'neutral' | 'purple' | 'success' | 'warning' | 'danger';

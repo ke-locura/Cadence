@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ProjectCard from './ProjectCard.svelte';
 	import EmptyState from './EmptyState.svelte';
-	import type { Project } from '$lib/data/projects';
+	import type { Project } from '$lib/project/types';
 
 	interface Props {
 		projects: Project[];
