@@ -319,6 +319,61 @@ function remapReference(
 	return remapped;
 }
 
+interface RemapElementsOptions {
+	/** Pre-allocated fresh id for every source element, keyed by source id. */
+	elementIdMap: ReadonlyMap<string, string>;
+	/** Scene key every copied element is re-linked to. */
+	sceneId: string;
+	idFactory: () => string;
+	/** Identities already taken; extended in place as references are allocated. */
+	used: Set<string>;
+	timestamp: string;
+	/** Clear `hidden`/`archived` so copies always start visible. */
+	resetVisibility?: boolean;
+}
+
+/**
+ * Copy elements into a scene under brand-new identities. Character and
+ * dual-dialogue references are remapped consistently within one call, so a
+ * copied cue and its dialogue still point at the same new character.
+ */
+function remapElementsIntoScene(
+	elements: readonly ScreenplayElement[],
+	options: RemapElementsOptions
+): ScreenplayElement[] {
+	const { elementIdMap, sceneId, idFactory, used, timestamp } = options;
+	const characterIds = new Map<string, string>();
+	const dualDialogueIds = new Map<string, string>();
+
+	return elements.map((element): ScreenplayElement => {
+		const common = {
+			...cloneElement(element),
+			id: elementIdMap.get(element.id)!,
+			sceneId,
+			characterId: remapReference(element.characterId, elementIdMap, characterIds, idFactory, used),
+			createdAt: timestamp,
+			updatedAt: timestamp,
+			revision: 1,
+			...(options.resetVisibility ? { hidden: false, archived: false } : {})
+		};
+		if (element.type !== 'dialogue') return common as ScreenplayElement;
+		return {
+			...common,
+			type: 'dialogue',
+			metadata: {
+				...element.metadata,
+				dualDialogueGroupId: remapReference(
+					element.metadata.dualDialogueGroupId,
+					new Map(),
+					dualDialogueIds,
+					idFactory,
+					used
+				)
+			}
+		};
+	});
+}
+
 const INSERTABLE_DRAFT_BODY_TYPES = new Set<ScreenplayElement['type']>([
 	'action',
 	'character',
@@ -383,44 +438,13 @@ export function insertSceneDraft(
 		elementIdMap.set(element.id, nextUniqueId(idFactory, used));
 	}
 
-	const characterIds = new Map<string, string>();
-	const dualDialogueIds = new Map<string, string>();
-	const inserted = insertable.map((element): ScreenplayElement => {
-		const characterId = remapReference(
-			element.characterId,
-			elementIdMap,
-			characterIds,
-			idFactory,
-			used
-		);
-		const common = {
-			...cloneElement(element),
-			id: elementIdMap.get(element.id)!,
-			sceneId: scene.id,
-			characterId,
-			createdAt: timestamp,
-			updatedAt: timestamp,
-			revision: 1,
-			hidden: false,
-			archived: false
-		};
-		if (element.type === 'dialogue') {
-			return {
-				...common,
-				type: 'dialogue',
-				metadata: {
-					...element.metadata,
-					dualDialogueGroupId: remapReference(
-						element.metadata.dualDialogueGroupId,
-						new Map(),
-						dualDialogueIds,
-						idFactory,
-						used
-					)
-				}
-			};
-		}
-		return common as ScreenplayElement;
+	const inserted = remapElementsIntoScene(insertable, {
+		elementIdMap,
+		sceneId: scene.id,
+		idFactory,
+		used,
+		timestamp,
+		resetVisibility: true
 	});
 
 	let insertionIndex = scene.endIndex;
@@ -461,42 +485,12 @@ export function duplicateScene(
 	const newHeadingId = elementIdMap.get(source.headingElementId);
 	if (!newHeadingId) throw new Error('The source scene heading could not be duplicated.');
 
-	const characterIds = new Map<string, string>();
-	const dualDialogueIds = new Map<string, string>();
-	const duplicated = source.elements.map((element): ScreenplayElement => {
-		const remappedCharacterId = remapReference(
-			element.characterId,
-			elementIdMap,
-			characterIds,
-			idFactory,
-			used
-		);
-		const common = {
-			...cloneElement(element),
-			id: elementIdMap.get(element.id)!,
-			sceneId: newHeadingId,
-			characterId: remappedCharacterId,
-			createdAt: timestamp,
-			updatedAt: timestamp,
-			revision: 1
-		};
-		if (element.type === 'dialogue') {
-			return {
-				...common,
-				type: 'dialogue',
-				metadata: {
-					...element.metadata,
-					dualDialogueGroupId: remapReference(
-						element.metadata.dualDialogueGroupId,
-						new Map(),
-						dualDialogueIds,
-						idFactory,
-						used
-					)
-				}
-			};
-		}
-		return common as ScreenplayElement;
+	const duplicated = remapElementsIntoScene(source.elements, {
+		elementIdMap,
+		sceneId: newHeadingId,
+		idFactory,
+		used,
+		timestamp
 	});
 
 	const elements = [

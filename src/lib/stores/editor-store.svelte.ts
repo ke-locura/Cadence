@@ -20,9 +20,6 @@ import {
 	serializeToFountain,
 	serializeToJson,
 	serializeToPlainText,
-	importFountainDocument,
-	importJsonDocument,
-	importPlainTextDocument,
 	insertSceneDraft,
 	type CharacterUsage,
 	type DerivedLocation,
@@ -35,6 +32,13 @@ import {
 	type SceneStatus,
 	type CardStatus
 } from '$lib/screenplay';
+import {
+	INTERCHANGE_FORMAT_LABEL,
+	parseInterchange,
+	serializeInterchange,
+	type InterchangeImportFormat,
+	type InterchangeImportResult
+} from '$lib/screenplay/interchange';
 import type { JSONContent } from '@tiptap/core';
 import { documentsRepo, snapshotsRepo, sessionsRepo, type WritingSession } from '$lib/db';
 import { projectSchema, type Project } from '$lib/project/types';
@@ -87,6 +91,14 @@ export interface SearchMatch {
 
 export type InsertSceneDraftSessionResult =
 	{ ok: true; firstElementId: string | null } | { ok: false; error: string };
+
+/**
+ * Build a safety-snapshot label that always fits the named-draft limit, keeping
+ * the prefix intact so the reason for the snapshot stays readable in history.
+ */
+function safetySnapshotLabel(prefix: string, subject: string): string {
+	return `${prefix}${subject.slice(0, NAMED_DRAFT_NAME_MAX_LENGTH - prefix.length).trimEnd()}`;
+}
 
 const AUTOSAVE_DELAY_MS = 800;
 const STATISTICS_DELAY_MS = 180;
@@ -184,13 +196,20 @@ export class EditorSession {
 		this.markDirty();
 	}
 
-	getEditorScopeElements(scope: EditorScope): ReadonlyArray<ScriptDocument['elements'][number]> {
-		const ordered = sortElementsByPosition(this.document.elements);
-		if (scope.kind === 'document') return ordered;
+	/**
+	 * Resolve the half-open element range a scoped editor is bound to. Anchors
+	 * that no longer exist fall back to the whole scene body rather than
+	 * collapsing the range, so a stale card anchor can never silently hide or
+	 * truncate screenplay content.
+	 */
+	private resolveScopeRange(
+		ordered: readonly ScriptDocument['elements'][number][],
+		scope: Exclude<EditorScope, { kind: 'document' }>
+	): { startIndex: number; endIndex: number } | null {
 		const scene = findSceneRange(this.document, scope.sceneId);
-		if (!scene) return [];
+		if (!scene) return null;
+
 		let startIndex = scene.startIndex + 1;
-		let endIndex = scene.endIndex;
 		if (scope.startElementId) {
 			const candidate = ordered.findIndex(
 				(element, index) =>
@@ -198,6 +217,8 @@ export class EditorSession {
 			);
 			if (candidate >= 0) startIndex = candidate;
 		}
+
+		let endIndex = scene.endIndex;
 		if (scope.endElementId) {
 			const candidate = ordered.findIndex(
 				(element, index) =>
@@ -205,7 +226,16 @@ export class EditorSession {
 			);
 			if (candidate >= 0) endIndex = candidate;
 		}
-		return ordered.slice(startIndex, endIndex);
+
+		return { startIndex, endIndex };
+	}
+
+	getEditorScopeElements(scope: EditorScope): ReadonlyArray<ScriptDocument['elements'][number]> {
+		const ordered = sortElementsByPosition(this.document.elements);
+		if (scope.kind === 'document') return ordered;
+		const range = this.resolveScopeRange(ordered, scope);
+		if (!range) return [];
+		return ordered.slice(range.startIndex, range.endIndex);
 	}
 
 	onScopedEditorUpdate(
@@ -214,24 +244,9 @@ export class EditorSession {
 	): void {
 		if (this.disposed) return;
 		const ordered = sortElementsByPosition(this.document.elements);
-		const scene = findSceneRange(this.document, scope.sceneId);
-		if (!scene) return;
-		let startIndex = scene.startIndex + 1;
-		let endIndex = scene.endIndex;
-		if (scope.startElementId) {
-			const candidate = ordered.findIndex(
-				(element, index) =>
-					index > scene.startIndex && index < scene.endIndex && element.id === scope.startElementId
-			);
-			if (candidate >= 0) startIndex = candidate;
-		}
-		if (scope.endElementId) {
-			const candidate = ordered.findIndex(
-				(element, index) =>
-					index > startIndex && index < scene.endIndex && element.id === scope.endElementId
-			);
-			if (candidate >= 0) endIndex = candidate;
-		}
+		const range = this.resolveScopeRange(ordered, scope);
+		if (!range) return;
+		const { startIndex, endIndex } = range;
 		const previous = ordered.slice(startIndex, endIndex);
 		const edited = proseMirrorToElements(pmDoc, previous).map((element) =>
 			element.type === 'scene_heading'
@@ -570,8 +585,7 @@ export class EditorSession {
 	}
 
 	async exportFdx(): Promise<string> {
-		const { serializeToFdx } = await import('$lib/screenplay/fdx');
-		return serializeToFdx(this.document);
+		return serializeInterchange('fdx', this.document);
 	}
 
 	exportPlainText(): string {
@@ -582,73 +596,51 @@ export class EditorSession {
 		return serializeToJson(this.document);
 	}
 
-	importFountain(raw: string): boolean {
-		const result = importFountainDocument(raw, {
+	/**
+	 * Replace the whole screenplay from an interchange file.
+	 *
+	 * A named snapshot is always taken first, and the import is abandoned if that
+	 * snapshot or the preceding save fails: a whole-document replacement is the
+	 * one edit a writer cannot undo by typing, so it must never be the only copy.
+	 */
+	async importInterchange(
+		format: InterchangeImportFormat,
+		raw: string,
+		sourceName: string
+	): Promise<InterchangeImportResult> {
+		if (this.disposed) return { ok: false, error: 'This screenplay is no longer open.' };
+
+		const parsed = await parseInterchange(format, raw, {
 			projectId: this.project.id,
 			id: this.document.id,
 			title: this.project.title
 		});
-		if (!result.ok) {
-			this.notice = result.error;
-			return false;
-		}
-		this.replaceDocument(
-			{ ...result.document, id: this.document.id, projectId: this.project.id },
-			true
-		);
-		this.notice = 'Fountain screenplay imported.';
-		return true;
-	}
+		if (!parsed.ok) return parsed;
 
-	async importFdx(raw: string): Promise<boolean> {
-		const { importFdxDocument } = await import('$lib/screenplay/fdx');
-		const result = importFdxDocument(raw, {
-			projectId: this.project.id,
+		try {
+			await this.createManualSnapshot(safetySnapshotLabel('Before import - ', sourceName));
+		} catch (error) {
+			logInternalError('interchange-import', error);
+			return {
+				ok: false,
+				error: 'A recovery snapshot could not be saved. The screenplay is unchanged.'
+			};
+		}
+		if (this.saveFailed() || this.disposed) {
+			return { ok: false, error: 'Save your current draft before importing another file.' };
+		}
+
+		this.applyCanonicalDocument({
+			...parsed.document,
 			id: this.document.id,
-			title: this.project.title
-		});
-		if (!result.ok) {
-			this.notice = result.error;
-			return false;
-		}
-		this.replaceDocument(
-			{ ...result.document, id: this.document.id, projectId: this.project.id },
-			true
-		);
-		this.notice = 'Final Draft screenplay imported.';
-		return true;
-	}
-
-	importPlainText(raw: string): boolean {
-		const result = importPlainTextDocument(raw, {
 			projectId: this.project.id,
-			id: this.document.id,
-			title: this.project.title
+			title: this.project.title,
+			createdAt: this.document.createdAt,
+			updatedAt: nowIso(),
+			revision: this.document.revision + 1
 		});
-		if (!result.ok) {
-			this.notice = result.error;
-			return false;
-		}
-		this.replaceDocument(
-			{ ...result.document, id: this.document.id, projectId: this.project.id },
-			true
-		);
-		this.notice = 'Plain-text screenplay imported.';
-		return true;
-	}
-
-	importJson(raw: string): boolean {
-		const result = importJsonDocument(raw);
-		if (!result.ok) {
-			this.notice = result.error;
-			return false;
-		}
-		this.replaceDocument(
-			{ ...result.document, id: this.document.id, projectId: this.project.id },
-			true
-		);
-		this.notice = 'Screenplay document imported.';
-		return true;
+		this.notice = `${INTERCHANGE_FORMAT_LABEL[format]} screenplay imported.`;
+		return { ok: true };
 	}
 
 	// Snapshots
@@ -753,11 +745,8 @@ export class EditorSession {
 			return false;
 		}
 
-		const prefix = 'Before restore: ';
 		const targetLabel = snapshot.label?.trim() || `revision ${snapshot.revision}`;
-		const safetyLabel = `${prefix}${targetLabel
-			.slice(0, NAMED_DRAFT_NAME_MAX_LENGTH - prefix.length)
-			.trimEnd()}`;
+		const safetyLabel = safetySnapshotLabel('Before restore: ', targetLabel);
 		const safetySnapshot = await snapshotsRepo.createSnapshot({
 			document: scriptDocumentSchema.parse(this.document),
 			kind: 'manual',

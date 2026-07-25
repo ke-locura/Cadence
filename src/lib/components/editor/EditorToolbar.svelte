@@ -27,8 +27,10 @@
 	import type { WorkspaceState } from '$lib/stores/workspace-store.svelte';
 	import { duplicateProjectWithDocument } from '$lib/stores/project-store';
 	import { notesRepo } from '$lib/db';
-	import { nowIso } from '$lib/util/time';
 	import { logInternalError, storageFailureMessage } from '$lib/util/logging';
+
+	/** Guards the browser against reading an implausibly large interchange file. */
+	const MAX_INTERCHANGE_FILE_BYTES = 24 * 1024 * 1024;
 
 	interface Props {
 		session: EditorSession;
@@ -306,34 +308,11 @@
 		const file = input.files?.[0];
 		if (!file) return;
 		try {
-			if (file.size > 24 * 1024 * 1024) {
+			if (file.size > MAX_INTERCHANGE_FILE_BYTES) {
 				throw new Error('Interchange files are limited to 24 MiB.');
 			}
-			const text = await file.text();
-			const options = {
-				projectId: session.project.id,
-				id: session.document.id,
-				title: session.project.title
-			};
-			const result =
-				kind === 'fountain'
-					? (await import('$lib/screenplay/parser')).importFountainDocument(text, options)
-					: (await import('$lib/screenplay/fdx')).importFdxDocument(text, options);
+			const result = await session.importInterchange(kind, await file.text(), file.name);
 			if (!result.ok) throw new Error(result.error);
-			await session.createManualSnapshot(`Before import - ${file.name}`.slice(0, 80));
-			if (session.saveStatus === 'error') {
-				throw new Error('Save your current draft before importing another file.');
-			}
-			session.applyCanonicalDocument({
-				...result.document,
-				id: session.document.id,
-				projectId: session.project.id,
-				title: session.project.title,
-				createdAt: session.document.createdAt,
-				updatedAt: nowIso(),
-				revision: session.document.revision + 1
-			});
-			session.notice = `${kind === 'fountain' ? 'Fountain' : 'Final Draft'} screenplay imported.`;
 		} catch (error) {
 			logInternalError('interchange-import', error);
 			session.notice =
