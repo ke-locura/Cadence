@@ -30,8 +30,7 @@ export interface InterchangeParseOptions {
 }
 
 export type InterchangeParseResult =
-	| { ok: true; document: ScriptDocument }
-	| { ok: false; error: string };
+	{ ok: true; document: ScriptDocument } | { ok: false; error: string };
 
 /** Result of a whole-document import attempt. */
 export type InterchangeImportResult = { ok: true } | { ok: false; error: string };

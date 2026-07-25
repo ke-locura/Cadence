@@ -201,11 +201,7 @@
 
 	async function addRelative(placement: 'before' | 'after'): Promise<void> {
 		if (!activeScene) return;
-		const result = sceneOrdering.addSceneRelativeTo(
-			sceneOrderingContext(),
-			activeScene,
-			placement
-		);
+		const result = sceneOrdering.addSceneRelativeTo(sceneOrderingContext(), activeScene, placement);
 		moreOpen = false;
 		await selectAfterDocumentMutation(result.sceneId);
 	}
