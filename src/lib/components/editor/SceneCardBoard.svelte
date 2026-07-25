@@ -19,17 +19,13 @@
 		CARD_STATUSES,
 		INTERIOR_EXTERIOR,
 		TIME_OF_DAY,
-		addSceneAfter,
-		addSceneBefore,
-		deleteScene,
-		deriveSceneRanges,
 		findSceneRange,
-		moveScene,
-		restoreDeletedScene,
 		type CardStatus,
 		type DerivedScene,
 		type InteriorExterior
 	} from '$lib/screenplay';
+	import * as sceneOrdering from '$lib/editor/scene-ordering';
+	import type { SceneOrderingContext } from '$lib/editor/scene-ordering';
 	import { createSceneDraftService, type DraftScenePreview } from '$lib/scene-draft';
 	import type { EditorSession } from '$lib/stores/editor-store.svelte';
 	import type { WorkspaceState } from '$lib/stores/workspace-store.svelte';
@@ -184,7 +180,8 @@
 		}
 	}
 
-	async function selectAfterDocumentMutation(sceneId: string): Promise<void> {
+	async function selectAfterDocumentMutation(sceneId: string | null): Promise<void> {
+		if (!sceneId) return;
 		/*
 		 * Let the derived scene list observe the canonical replacement before
 		 * selecting its new id. Otherwise the active-scene fallback can briefly
@@ -194,92 +191,53 @@
 		rememberCardScene(sceneId);
 	}
 
+	function sceneOrderingContext(): SceneOrderingContext {
+		return { session, workspace };
+	}
+
 	function addFirstScene(): void {
-		const result = addSceneBefore(session.document, null);
-		session.applyCanonicalDocument(result.document);
-		void selectAfterDocumentMutation(result.sceneId);
+		void selectAfterDocumentMutation(sceneOrdering.addFirstScene(sceneOrderingContext()).sceneId);
 	}
 
 	async function addRelative(placement: 'before' | 'after'): Promise<void> {
 		if (!activeScene) return;
-		const result =
-			placement === 'before'
-				? addSceneBefore(session.document, activeScene.id)
-				: addSceneAfter(session.document, activeScene.id);
-		session.applyCanonicalDocument(result.document);
+		const result = sceneOrdering.addSceneRelativeTo(
+			sceneOrderingContext(),
+			activeScene,
+			placement
+		);
 		moreOpen = false;
 		await selectAfterDocumentMutation(result.sceneId);
 	}
 
 	async function duplicateActiveScene(): Promise<void> {
 		if (!activeScene) return;
-		const source = activeScene;
-		const result = addSceneAfter(session.document, source.id);
-		session.applyCanonicalDocument(result.document);
-		const heading = session.document.elements.find(
-			(element) =>
-				element.type === 'scene_heading' && (element.sceneId ?? element.id) === result.sceneId
-		);
-		if (!heading) return;
-		session.updateSceneMeta(heading.id, {
-			text: source.heading,
-			summary: source.summary,
-			keyTakeaways: source.keyTakeaways,
-			cardNotes: source.cardNotes,
-			plannedCharacters: source.plannedCharacters,
-			status: source.status,
-			cardStatus: source.cardStatus
-		});
-		session.notice = 'Scene card duplicated. Bound Script content was not copied.';
+		const result = sceneOrdering.duplicateSceneCard(sceneOrderingContext(), activeScene);
 		moreOpen = false;
 		await selectAfterDocumentMutation(result.sceneId);
 	}
 
 	function moveActiveScene(delta: -1 | 1): void {
 		if (!activeScene) return;
-		const index = session.scenes.findIndex((scene) => scene.id === activeScene.id);
-		const nextIndex = index + delta;
-		if (nextIndex < 0 || nextIndex >= session.scenes.length) return;
-		session.applyCanonicalDocument(moveScene(session.document, activeScene.id, nextIndex));
-		workspace.setActiveScene(activeScene.id);
+		sceneOrdering.moveSceneByOffset(sceneOrderingContext(), activeScene, delta);
 		moreOpen = false;
 	}
 
 	async function deleteActiveScene(): Promise<void> {
 		if (!activeScene) return;
-		const index = session.scenes.findIndex((scene) => scene.id === activeScene.id);
-		const result = deleteScene(session.document, activeScene.id);
-		const remaining = deriveSceneRanges(result.document);
-		const nextSceneId = remaining[Math.min(index, Math.max(0, remaining.length - 1))]?.id ?? null;
-		session.recentlyDeletedScene = {
-			tombstone: result.tombstone,
-			cardSegments: [...(workspace.cardSegments[activeScene.id] ?? [])]
-		};
-		session.applyCanonicalDocument(result.document);
-		workspace.removeSceneState(activeScene.id);
+		const result = sceneOrdering.deleteActiveScene(sceneOrderingContext(), activeScene);
 		confirmingDelete = false;
 		moreOpen = false;
-		session.notice = 'Scene deleted. You can restore it while this project remains open.';
 		await tick();
-		if (nextSceneId) rememberCardScene(nextSceneId);
+		if (result.sceneId) rememberCardScene(result.sceneId);
 		else workspace.captureCursor(null, 0, null);
 	}
 
 	async function restoreScene(): Promise<void> {
-		if (!session.recentlyDeletedScene) return;
-		const activeBeforeRestore = workspace.activeSceneId;
-		const result = restoreDeletedScene(session.document, session.recentlyDeletedScene.tombstone);
-		session.applyCanonicalDocument(result.document);
-		workspace.setCardSegments(result.sceneId, session.recentlyDeletedScene.cardSegments);
-		session.recentlyDeletedScene = null;
-		session.notice = 'Scene restored.';
+		const result = sceneOrdering.restoreRecentlyDeletedScene(sceneOrderingContext());
+		if (!result.sceneId) return;
 		await tick();
-		const sceneToKeep =
-			activeBeforeRestore &&
-			session.scenes.some((candidate) => candidate.id === activeBeforeRestore)
-				? activeBeforeRestore
-				: result.sceneId;
-		rememberCardScene(sceneToKeep);
+		rememberCardScene(result.sceneId);
 	}
 
 	function updateHeading(patch: {
