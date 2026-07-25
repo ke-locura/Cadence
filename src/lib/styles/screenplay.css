@@ -1,0 +1,175 @@
+/* Screenplay page + element formatting. Geometry is injected from the typed
+   US Letter layout used by pagination, preview, and PDF. */
+
+:root {
+	--sp-font:
+		'Courier Prime', 'Courier New', 'Liberation Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+	--sp-font-size: 16px;
+}
+
+.screenplay-canvas {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	background: var(--color-background);
+	padding: var(--space-8) var(--space-4) var(--space-16);
+}
+
+.screenplay-scaler {
+	width: fit-content;
+	margin: 0 auto;
+	transform-origin: top center;
+}
+
+.screenplay-page {
+	width: var(--sp-page-width);
+	min-height: var(--sp-page-min-height);
+	box-sizing: border-box;
+	background: #fff;
+	color: #17151b;
+	border: 1px solid var(--color-border-default);
+	border-radius: var(--radius-sm);
+	box-shadow:
+		0 1px 1px rgb(0 0 0 / 18%),
+		0 8px 26px rgb(0 0 0 / 22%);
+	padding: var(--sp-pad-top) var(--sp-pad-right) var(--sp-pad-bottom) var(--sp-pad-left);
+	font-family: var(--sp-font);
+	font-size: var(--sp-font-size);
+	line-height: var(--sp-line-height);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+.screenplay-page .ProseMirror {
+	outline: none;
+	min-height: 400px;
+}
+
+.screenplay-page .ProseMirror:focus {
+	outline: none;
+	box-shadow: none;
+}
+
+/* Element blocks */
+
+.sp-block {
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+	word-break: normal;
+	box-sizing: border-box;
+	margin: 0;
+	width: var(--sp-action-width);
+	margin-left: var(--sp-action-indent);
+	line-height: var(--sp-line-height);
+}
+
+.sp-block:first-child {
+	margin-top: 0;
+}
+
+.sp-scene_heading {
+	text-transform: uppercase;
+	font-weight: 700;
+	width: var(--sp-scene-heading-width);
+	margin-top: calc(var(--sp-line-height) * 2);
+	margin-left: var(--sp-scene-heading-indent);
+}
+
+.sp-block.sp-scene_heading:first-child {
+	margin-top: 0;
+}
+
+.sp-action {
+	width: var(--sp-action-width);
+	margin-top: var(--sp-line-height);
+	margin-left: var(--sp-action-indent);
+}
+
+.sp-character {
+	text-transform: uppercase;
+	width: var(--sp-character-width);
+	margin-top: var(--sp-line-height);
+	margin-left: var(--sp-character-indent);
+	text-align: left;
+}
+
+.sp-parenthetical {
+	width: var(--sp-parenthetical-width);
+	margin-left: var(--sp-parenthetical-indent);
+	text-align: left;
+}
+
+.sp-dialogue {
+	width: var(--sp-dialogue-width);
+	margin-left: var(--sp-dialogue-indent);
+	text-align: left;
+}
+
+.sp-transition {
+	text-transform: uppercase;
+	width: var(--sp-transition-width);
+	margin-left: var(--sp-transition-indent);
+	text-align: right;
+	margin-top: var(--sp-line-height);
+}
+
+.sp-shot {
+	text-transform: uppercase;
+	width: var(--sp-shot-width);
+	margin-top: var(--sp-line-height);
+	margin-left: var(--sp-shot-indent);
+}
+
+.sp-note {
+	width: var(--sp-note-width);
+	margin-top: var(--sp-line-height);
+	margin-left: var(--sp-note-indent);
+	padding: 0.35em 0.6em;
+	border-left: 3px solid var(--color-accent-muted);
+	background: rgb(146 116 232 / 12%);
+	color: #4a3f63;
+	font-style: italic;
+}
+
+.sp-act_break {
+	text-transform: uppercase;
+	font-weight: 700;
+	width: var(--sp-act-break-width);
+	margin-left: var(--sp-act-break-indent);
+	text-align: center;
+	margin-top: calc(var(--sp-line-height) * 2);
+	padding-top: var(--sp-line-height);
+	border-top: 1px solid #cfc9bd;
+}
+
+.sp-page_break {
+	width: var(--sp-page-break-width);
+	margin-left: var(--sp-page-break-indent);
+	text-align: center;
+	color: #9a938a;
+	margin-top: var(--sp-line-height);
+	border-top: 1px dashed #b9b2a6;
+	padding-top: 0.6em;
+	letter-spacing: 0.3em;
+}
+
+.sp-title_page_field {
+	width: var(--sp-title-page-field-width);
+	margin-left: var(--sp-title-page-field-indent);
+	text-align: center;
+	margin-top: var(--sp-line-height);
+}
+
+/* Placeholder for an empty first block so the page never looks broken. */
+.screenplay-page .ProseMirror .sp-block.is-empty::before {
+	content: attr(data-placeholder);
+	color: #a29b90;
+	pointer-events: none;
+	float: left;
+	height: 0;
+}
+
+/* Active search match reveal (scene-level, no PM decorations). */
+.screenplay-page .ProseMirror.is-searching .sp-block {
+	transition: background-color var(--motion-duration-standard) var(--motion-ease-standard);
+}

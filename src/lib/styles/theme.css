@@ -1,0 +1,31 @@
+body {
+	background: var(--color-background);
+	color: var(--color-text-primary);
+}
+
+::selection {
+	background: var(--color-accent);
+	color: white;
+}
+
+:focus-visible {
+	outline: none;
+	box-shadow: var(--shadow-focus);
+	border-radius: var(--radius-sm);
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+	font: inherit;
+}
+
+button {
+	cursor: pointer;
+}

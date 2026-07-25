@@ -1,0 +1,143 @@
+import Dexie, { type EntityTable } from 'dexie';
+import { z } from 'zod';
+import {
+	scriptDocumentSchema,
+	type Character,
+	type Location,
+	type ScriptDocument
+} from '$lib/screenplay';
+import { revisionColorSchema } from '$lib/screenplay/revision-colors';
+import { scriptCommentSchema, type ScriptComment } from '$lib/comments/types';
+import {
+	projectSchema,
+	projectNoteSchema,
+	type Project,
+	type ProjectNote
+} from '$lib/project/types';
+import { workspaceRecordSchema, type WorkspaceRecord } from '$lib/workspace/schema';
+
+const isoDatetime = z.iso.datetime();
+
+export const SNAPSHOT_KINDS = ['auto', 'manual'] as const;
+export type SnapshotKind = (typeof SNAPSHOT_KINDS)[number];
+
+export const snapshotSchema = z.object({
+	id: z.string().min(1),
+	documentId: z.string().min(1),
+	projectId: z.string().min(1),
+	revision: z.number().int().positive(),
+	kind: z.enum(SNAPSHOT_KINDS),
+	label: z.string().nullable(),
+	// Optional so snapshots written before named-draft colors remain readable.
+	revisionColor: revisionColorSchema.nullable().optional(),
+	createdAt: isoDatetime,
+	wordCount: z.number().int().nonnegative(),
+	pageCount: z.number().int().nonnegative(),
+	document: scriptDocumentSchema
+});
+
+export type Snapshot = z.infer<typeof snapshotSchema>;
+
+export const writingSessionSchema = z.object({
+	id: z.string().min(1),
+	projectId: z.string().min(1),
+	startedAt: isoDatetime,
+	endedAt: isoDatetime.nullable(),
+	activeMs: z.number().int().nonnegative(),
+	wordsAdded: z.number().int().nonnegative(),
+	wordsRemoved: z.number().int().nonnegative(),
+	scenesEdited: z.number().int().nonnegative(),
+	pageCountStart: z.number().int().nonnegative().default(0),
+	pageCountEnd: z.number().int().nonnegative().default(0)
+});
+
+export type WritingSession = z.infer<typeof writingSessionSchema>;
+
+export interface StoredDocument {
+	id: string;
+	projectId: string;
+	document: ScriptDocument;
+	updatedAt: string;
+}
+
+export interface StoredProjectEntities {
+	projectId: string;
+	characters: Character[];
+	locations: Location[];
+	updatedAt: string;
+}
+
+/**
+ * IndexedDB schema for Cadence. The canonical screenplay document is stored
+ * whole; snapshots keep historical copies; sessions and notes are independent
+ * local records. The interfaces are intentionally thin so a cloud sync layer
+ * can wrap them later.
+ */
+export class CadenceDatabase extends Dexie {
+	projects!: EntityTable<Project, 'id'>;
+	documents!: EntityTable<StoredDocument, 'id'>;
+	snapshots!: EntityTable<Snapshot, 'id'>;
+	sessions!: EntityTable<WritingSession, 'id'>;
+	notes!: EntityTable<ProjectNote, 'id'>;
+	comments!: EntityTable<ScriptComment, 'id'>;
+	workspaces!: EntityTable<WorkspaceRecord, 'projectId'>;
+	entities!: EntityTable<StoredProjectEntities, 'projectId'>;
+
+	constructor() {
+		super('cadence');
+		this.version(1).stores({
+			projects: 'id, updatedAt, status',
+			documents: 'id, projectId',
+			snapshots: 'id, documentId, projectId, createdAt',
+			sessions: 'id, projectId, startedAt',
+			notes: 'id, projectId'
+		});
+		this.version(2).stores({
+			projects: 'id, updatedAt, status',
+			documents: 'id, projectId',
+			snapshots: 'id, documentId, projectId, createdAt',
+			sessions: 'id, projectId, startedAt',
+			notes: 'id, projectId',
+			comments:
+				'id, projectId, documentId, threadId, sceneId, elementId, status, parentId, createdAt, [projectId+status], [projectId+documentId], [threadId+createdAt]'
+		});
+		this.version(3).stores({
+			projects: 'id, updatedAt, status',
+			documents: 'id, projectId',
+			snapshots: 'id, documentId, projectId, createdAt',
+			sessions: 'id, projectId, startedAt',
+			notes: 'id, projectId',
+			comments:
+				'id, projectId, documentId, threadId, sceneId, elementId, status, parentId, createdAt, [projectId+status], [projectId+documentId], [threadId+createdAt]',
+			workspaces: 'projectId, updatedAt'
+		});
+		this.version(4).stores({
+			projects: 'id, updatedAt, status',
+			documents: 'id, projectId',
+			snapshots: 'id, documentId, projectId, createdAt',
+			sessions: 'id, projectId, startedAt',
+			notes: 'id, projectId',
+			comments:
+				'id, projectId, documentId, threadId, sceneId, elementId, status, parentId, createdAt, [projectId+status], [projectId+documentId], [threadId+createdAt]',
+			workspaces: 'projectId, updatedAt',
+			entities: 'projectId, updatedAt'
+		});
+	}
+}
+
+let instance: CadenceDatabase | null = null;
+
+/** Lazily construct the database so it is only touched in the browser. */
+export function getDb(): CadenceDatabase {
+	if (!instance) instance = new CadenceDatabase();
+	return instance;
+}
+
+export const validators = {
+	projectSchema,
+	projectNoteSchema,
+	snapshotSchema,
+	writingSessionSchema,
+	scriptCommentSchema,
+	workspaceRecordSchema
+};

@@ -1,0 +1,73 @@
+:root {
+	--motion-duration-instant: 100ms;
+	--motion-duration-fast: 160ms;
+	--motion-duration-standard: 200ms;
+	--motion-duration-panel: 220ms;
+	--motion-duration-route: 280ms;
+	--motion-duration-preview: 320ms;
+	--motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+	--motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+	--motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+	--motion-ease-sharp: cubic-bezier(0.33, 1, 0.68, 1);
+	--motion-distance-xs: 4px;
+	--motion-distance-sm: 8px;
+	--motion-distance-md: 16px;
+}
+
+@keyframes cadence-page-next-enter {
+	from {
+		opacity: 0;
+		transform: translateX(var(--motion-distance-md));
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes cadence-page-previous-enter {
+	from {
+		opacity: 0;
+		transform: translateX(calc(-1 * var(--motion-distance-md)));
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes cadence-page-next-exit {
+	from {
+		opacity: 1;
+		transform: translateX(0);
+	}
+	to {
+		opacity: 0;
+		transform: translateX(calc(-1 * var(--motion-distance-sm)));
+	}
+}
+
+@keyframes cadence-page-previous-exit {
+	from {
+		opacity: 1;
+		transform: translateX(0);
+	}
+	to {
+		opacity: 0;
+		transform: translateX(var(--motion-distance-sm));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--motion-duration-instant: 1ms;
+		--motion-duration-fast: 1ms;
+		--motion-duration-standard: 1ms;
+		--motion-duration-panel: 1ms;
+		--motion-duration-route: 1ms;
+		--motion-duration-preview: 1ms;
+		--motion-distance-xs: 0px;
+		--motion-distance-sm: 0px;
+		--motion-distance-md: 0px;
+	}
+}
