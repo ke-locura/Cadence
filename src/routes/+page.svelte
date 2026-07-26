@@ -10,6 +10,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import CreateProjectDialog from '$lib/components/project/CreateProjectDialog.svelte';
 	import CadenceImportPreviewDialog from '$lib/components/project/CadenceImportPreviewDialog.svelte';
+	import LuminousParticles from '$lib/components/motion/LuminousParticles.svelte';
 	import { CADENCE_ARCHIVE_LIMITS } from '$lib/cadence-file/constants';
 	import type { ReadCadenceArchiveResult } from '$lib/cadence-file';
 	import { listStoredProjects } from '$lib/stores/project-store';
@@ -136,69 +137,72 @@
 		/>
 
 		<main class="page">
-			<header class="page__header">
-				<div class="page__intro">
-					<h2 class="page__title">Your projects</h2>
-					<p class="page__lead">Continue a screenplay or start a new one.</p>
-				</div>
-				<div class="page__actions">
-					<Button
-						variant="secondary"
-						size="md"
-						onclick={() => cadenceFileInput?.click()}
-						disabled={!hydrated}
-					>
-						Open .cadence
-					</Button>
-				</div>
-			</header>
-			<input
-				bind:this={cadenceFileInput}
-				type="file"
-				accept=".cadence,application/x-cadence-project,application/zip"
-				hidden
-				onchange={openCadenceProjectFile}
-			/>
-			{#if projectFileError}
-				<div class="page__file-error" role="alert">
-					<span>{projectFileError}</span>
-					<button type="button" onclick={() => (projectFileError = '')}>Dismiss</button>
-				</div>
-			{/if}
-
-			{#if hydrated}
-				<p class="page__summary">
-					{projects.length}
-					{projects.length === 1 ? 'project' : 'projects'}
-					{#if mostRecent}
-						<span class="page__summary-dot" aria-hidden="true">·</span>
-						Last edited {relativeTime(mostRecent.updatedAt)}
-					{/if}
-				</p>
-			{:else}
-				<p class="page__summary" role="status">Loading local projects</p>
-			{/if}
-
-			<RecentProjects projects={recent} onOpen={openProject} />
-
-			<section class="page__all" aria-labelledby="all-heading">
-				<h2 id="all-heading" class="page__section-heading">All projects</h2>
-				{#if !hydrated}
-					<div class="page__loading" aria-hidden="true"></div>
-				{:else if loadError}
-					<div class="page__no-results" role="alert">
-						<p>{loadError}</p>
-						<button type="button" onclick={hydrateProjects}>Retry</button>
+			<LuminousParticles />
+			<div class="page__layer">
+				<header class="page__header">
+					<div class="page__intro">
+						<h2 class="page__title">Your projects</h2>
+						<p class="page__lead">Continue a screenplay or start a new one.</p>
 					</div>
-				{:else if projects.length > 0 && filtered.length === 0}
-					<div class="page__no-results" role="status">
-						<p>No projects match “{search.trim()}”.</p>
-						<button type="button" onclick={() => (search = '')}>Clear search</button>
+					<div class="page__actions">
+						<Button
+							variant="secondary"
+							size="md"
+							onclick={() => cadenceFileInput?.click()}
+							disabled={!hydrated}
+						>
+							Open .cadence
+						</Button>
 					</div>
-				{:else}
-					<ProjectGrid projects={filtered} onOpen={openProject} />
+				</header>
+				<input
+					bind:this={cadenceFileInput}
+					type="file"
+					accept=".cadence,application/x-cadence-project,application/zip"
+					hidden
+					onchange={openCadenceProjectFile}
+				/>
+				{#if projectFileError}
+					<div class="page__file-error" role="alert">
+						<span>{projectFileError}</span>
+						<button type="button" onclick={() => (projectFileError = '')}>Dismiss</button>
+					</div>
 				{/if}
-			</section>
+
+				{#if hydrated}
+					<p class="page__summary">
+						{projects.length}
+						{projects.length === 1 ? 'project' : 'projects'}
+						{#if mostRecent}
+							<span class="page__summary-dot" aria-hidden="true">·</span>
+							Last edited {relativeTime(mostRecent.updatedAt)}
+						{/if}
+					</p>
+				{:else}
+					<p class="page__summary" role="status">Loading local projects</p>
+				{/if}
+
+				<RecentProjects projects={recent} onOpen={openProject} />
+
+				<section class="page__all" aria-labelledby="all-heading">
+					<h2 id="all-heading" class="page__section-heading">All projects</h2>
+					{#if !hydrated}
+						<div class="page__loading" aria-hidden="true"></div>
+					{:else if loadError}
+						<div class="page__no-results" role="alert">
+							<p>{loadError}</p>
+							<button type="button" onclick={hydrateProjects}>Retry</button>
+						</div>
+					{:else if projects.length > 0 && filtered.length === 0}
+						<div class="page__no-results" role="status">
+							<p>No projects match “{search.trim()}”.</p>
+							<button type="button" onclick={() => (search = '')}>Clear search</button>
+						</div>
+					{:else}
+						<ProjectGrid projects={filtered} onOpen={openProject} />
+					{/if}
+				</section>
+			</div>
 		</main>
 	{/snippet}
 </AppShell>
@@ -222,11 +226,23 @@
 
 <style>
 	.page {
+		position: relative;
+		isolation: isolate;
 		flex: 1;
 		width: 100%;
 		max-width: 1200px;
 		margin: 0 auto;
 		padding: var(--space-8) var(--space-6) var(--space-16);
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* Holds every real control above the decorative canvas, which is the only
+	   other child of `.page` and paints beneath this layer. */
+	.page__layer {
+		position: relative;
+		z-index: 1;
+		flex: 1;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-6);
