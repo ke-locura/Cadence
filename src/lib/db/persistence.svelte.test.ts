@@ -5,7 +5,8 @@ import {
 	createProjectFromTemplate,
 	duplicateProjectWithDocument,
 	loadWorkspaceData,
-	listStoredProjects
+	listStoredProjects,
+	renameProject
 } from '$lib/stores/project-store';
 import { EditorSession } from '$lib/stores/editor-store.svelte';
 import {
@@ -164,6 +165,34 @@ describe('local persistence', () => {
 		const directOpen = await loadWorkspaceData(retiredRow.id);
 		expect(directOpen.ok).toBe(false);
 		expect(await getDb().projects.get(retiredRow.id)).toEqual(retiredRow);
+	});
+
+	it('renames the project row and the screenplay title page together', async () => {
+		const created = await createProjectFromTemplate({ title: 'Working Title', format: 'feature' });
+
+		const renamed = await renameProject(created.id, '  Final Title  ');
+
+		expect(renamed.title).toBe('Final Title');
+		expect((await projectsRepo.getProject(created.id))?.title).toBe('Final Title');
+		const document = await documentsRepo.getDocument(created.documentId);
+		expect(document?.title).toBe('Final Title');
+		const titleField = document?.elements.find(
+			(element) => element.type === 'title_page_field' && element.metadata.field === 'title'
+		);
+		expect(titleField?.text).toBe('Final Title');
+	});
+
+	it('refuses an empty rename and leaves the stored title alone', async () => {
+		const created = await createProjectFromTemplate({ title: 'Keep Me', format: 'blank' });
+
+		await expect(renameProject(created.id, '   ')).rejects.toThrow('Enter a project title.');
+		expect((await projectsRepo.getProject(created.id))?.title).toBe('Keep Me');
+	});
+
+	it('refuses to rename a project that is not on this device', async () => {
+		await expect(renameProject('no-such-project', 'Anything')).rejects.toThrow(
+			'This project could not be found on this device.'
+		);
 	});
 
 	it('duplicates a project with fresh identities and remapped references', async () => {

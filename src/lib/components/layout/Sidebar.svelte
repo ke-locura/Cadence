@@ -1,54 +1,50 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
 	import Icon, { type IconName } from '$lib/components/ui/Icon.svelte';
-
-	interface NavItem {
-		id: string;
-		label: string;
-		icon: IconName;
-		path: '/' | '/new';
-	}
+	import { activeGlobalNav, globalNav, homeRoute, type GlobalNavId } from '$lib/navigation/routes';
 
 	interface Props {
-		active: string;
-		onNavigate?: (id: string) => void;
+		onNavigate?: (id: GlobalNavId) => void;
 	}
 
-	let { active, onNavigate }: Props = $props();
+	let { onNavigate }: Props = $props();
 
-	const primary: NavItem[] = [
-		{ id: 'projects', label: 'Projects', icon: 'projects', path: '/' },
-		{ id: 'new', label: 'New Project', icon: 'plus', path: '/new' }
-	];
+	const icons: Record<GlobalNavId, IconName> = {
+		home: 'projects',
+		projects: 'projects',
+		new: 'plus',
+		import: 'plus'
+	};
+
+	// Destinations come from the registry, which can only name routes that exist,
+	// so the sidebar cannot grow a control that goes nowhere.
+	const items = $derived(globalNav());
+	const active = $derived(activeGlobalNav(page.url.pathname));
 </script>
 
-{#snippet navList(items: NavItem[])}
-	<ul class="nav">
-		{#each items as item (item.id)}
-			<li>
-				<a
-					href={resolve(item.path)}
-					class={['nav__item', active === item.id && 'is-active']}
-					aria-current={active === item.id ? 'page' : undefined}
-					onclick={() => onNavigate?.(item.id)}
-				>
-					<Icon name={item.icon} />
-					<span>{item.label}</span>
-				</a>
-			</li>
-		{/each}
-	</ul>
-{/snippet}
-
 <div class="sidebar">
-	<div class="sidebar__brand">
+	<a class="sidebar__brand" href={homeRoute()} aria-label="Cadence home">
 		<CadenceLogo size="compact" decorative />
 		<span class="wordmark__text">Cadence</span>
-	</div>
+	</a>
 
 	<nav class="sidebar__nav" aria-label="Primary">
-		{@render navList(primary)}
+		<ul class="nav">
+			{#each items as item (item.id)}
+				<li>
+					<a
+						href={item.path}
+						class={['nav__item', active === item.id && 'is-active']}
+						aria-current={active === item.id ? 'page' : undefined}
+						onclick={() => onNavigate?.(item.id)}
+					>
+						<Icon name={icons[item.id]} />
+						<span>{item.label}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
 	</nav>
 </div>
 
@@ -67,6 +63,7 @@
 		gap: var(--space-3);
 		padding: 0 var(--space-2);
 		margin-bottom: var(--space-8);
+		color: inherit;
 	}
 
 	.wordmark__text {

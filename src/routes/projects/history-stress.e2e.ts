@@ -305,7 +305,7 @@ test('persists and restores revision history through a real 70-plus-page project
 	watchPage(page);
 
 	const archive = createStressArchive();
-	await page.goto('/');
+	await page.goto('/projects');
 	const fileChooserPromise = page.waitForEvent('filechooser');
 	await page.getByRole('button', { name: 'Open .cadence' }).click();
 	const fileChooser = await fileChooserPromise;
@@ -379,7 +379,7 @@ test('persists and restores revision history through a real 70-plus-page project
 	await expectCompleteScreenplay(page);
 
 	await page.getByRole('button', { name: 'Back to projects' }).first().click();
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL('/projects');
 	await page.getByText(TITLE, { exact: true }).first().click();
 	await expect(page).toHaveURL(projectUrl);
 	await expectHistory(page, [BASELINE_DRAFT, INTERMEDIATE_DRAFT, FINAL_DRAFT], 2);

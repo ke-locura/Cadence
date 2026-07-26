@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { projectOpenRoute } from '$lib/navigation/routes';
 	import {
 		Undo2,
 		Redo2,
@@ -233,13 +233,11 @@
 				await session.dispose();
 				workspace.stopPersistenceWithoutWrite();
 				pendingCadence = null;
-				window.location.assign(
-					resolve('/projects/[projectId]', { projectId: imported.project.id })
-				);
+				window.location.assign(projectOpenRoute(imported.project.id));
 				return;
 			}
 			pendingCadence = null;
-			await goto(resolve('/projects/[projectId]', { projectId: imported.project.id }));
+			await goto(projectOpenRoute(imported.project.id));
 		} catch (error) {
 			logInternalError('project-file-import', error);
 			cadenceImportError =
@@ -256,7 +254,7 @@
 		try {
 			if (!(await saveAllNow())) throw new Error('Save failed before duplication.');
 			const duplicate = await duplicateProjectWithDocument(session.project.id);
-			await goto(resolve('/projects/[projectId]', { projectId: duplicate.id }));
+			await goto(projectOpenRoute(duplicate.id));
 		} catch (error) {
 			logInternalError('project-duplicate', error);
 			session.notice =
@@ -779,7 +777,14 @@
 
 	.export__menu {
 		position: fixed;
-		z-index: 40;
+		/*
+		 * Above the inspector panel (45), which is the only other surface that can
+		 * occupy the same screen area. At 40 the open History inspector covered
+		 * this menu and swallowed clicks on Export, so the File menu was
+		 * unreachable whenever a writer had History open. Menus opened from the
+		 * toolbar are transient and must always win over a docked panel.
+		 */
+		z-index: 50;
 		width: min(260px, calc(100vw - 16px));
 		overflow-y: auto;
 		padding: var(--space-1);

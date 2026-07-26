@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
+	import { projectOpenRoute, projectsRoute } from '$lib/navigation/routes';
 	import { EditorSession } from '$lib/stores/editor-store.svelte';
 	import { WorkspaceState } from '$lib/stores/workspace-store.svelte';
 	import { loadWorkspaceData } from '$lib/stores/project-store';
@@ -57,7 +57,7 @@
 	}
 
 	function onProjectCreated(project: Project): void {
-		void goto(resolve('/projects/[projectId]', { projectId: project.id }));
+		void goto(projectOpenRoute(project.id));
 	}
 
 	onMount(() => {
@@ -84,7 +84,7 @@
 		<h1 class="editor-error__title">Can't open this project</h1>
 		<p class="editor-error__message">{errorMessage}</p>
 		<div class="editor-error__actions">
-			<a class="editor-error__link" href={resolve('/')}>Back to projects</a>
+			<a class="editor-error__link" href={projectsRoute()}>Back to Projects</a>
 			<button
 				type="button"
 				class="editor-error__secondary"
@@ -96,7 +96,7 @@
 		</div>
 	</div>
 {:else}
-	<EditorLoadingState homeHref="/" />
+	<EditorLoadingState showBack />
 {/if}
 
 {#if showCreate}

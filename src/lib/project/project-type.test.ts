@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	PROJECT_TYPES,
-	PROJECT_TYPE_META,
-	overviewRouteFor,
-	parseProjectType,
-	projectSchema,
-	workspaceRouteFor
-} from './types';
+import { PROJECT_TYPES, PROJECT_TYPE_META, parseProjectType, projectSchema } from './types';
 
 /** A project row exactly as it was written before projectType existed. */
 const legacyRow = {
@@ -87,22 +80,14 @@ describe('parseProjectType', () => {
 	});
 });
 
-describe('route helpers', () => {
-	it('derives the workspace route from the project type alone', () => {
-		expect(workspaceRouteFor({ id: 'abc', projectType: 'screenplay' })).toBe(
-			'/project/abc/screenplay'
-		);
-		expect(workspaceRouteFor({ id: 'abc', projectType: 'novel' })).toBe('/project/abc/novel');
-	});
-
-	it('uses the singular project namespace for the overview', () => {
-		expect(overviewRouteFor('abc')).toBe('/project/abc');
-	});
-
-	it('routes by id, so renaming cannot change a URL', () => {
-		const before = workspaceRouteFor({ id: 'stable-id', projectType: 'novel' });
-		const after = workspaceRouteFor({ id: 'stable-id', projectType: 'novel' });
-		expect(before).toBe(after);
-		expect(before).toContain('stable-id');
+describe('workspace segments', () => {
+	/**
+	 * URLs are built in `$lib/navigation/routes`, which can only name routes that
+	 * exist. This is the canonical data those helpers read from.
+	 */
+	it('gives each type a distinct workspace segment', () => {
+		const segments = PROJECT_TYPES.map((type) => PROJECT_TYPE_META[type].workspaceSegment);
+		expect(segments).toEqual(['screenplay', 'novel']);
+		expect(new Set(segments).size).toBe(segments.length);
 	});
 });

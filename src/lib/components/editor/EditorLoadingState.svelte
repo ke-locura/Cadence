@@ -1,20 +1,21 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import { projectsRoute } from '$lib/navigation/routes';
 
 	interface Props {
 		message?: string;
-		homeHref?: '/';
+		/** Offer the way out. Omitted where the surrounding shell already provides one. */
+		showBack?: boolean;
 	}
 
-	let { message = 'Opening your screenplay', homeHref }: Props = $props();
+	let { message = 'Opening your screenplay', showBack = false }: Props = $props();
 </script>
 
 <div class="loading" role="status" aria-live="polite">
 	<CadenceLogo />
 	<p class="loading__text">{message}</p>
-	{#if homeHref}
-		<a class="loading__home" href={resolve(homeHref)}>Back to projects</a>
+	{#if showBack}
+		<a class="loading__home" href={projectsRoute()}>Back to Projects</a>
 	{/if}
 </div>
 

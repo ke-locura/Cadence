@@ -1,11 +1,24 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+
+	interface Props {
+		title: string;
+		copy: string;
+		/** The one action that resolves the emptiness, when there is one. */
+		action?: Snippet;
+	}
+
+	let { title, copy, action }: Props = $props();
 </script>
 
 <div class="empty">
 	<CadenceLogo />
-	<h3 class="empty__title">No projects yet</h3>
-	<p class="empty__copy">Create your first screenplay.</p>
+	<h3 class="empty__title">{title}</h3>
+	<p class="empty__copy">{copy}</p>
+	{#if action}
+		<div class="empty__action">{@render action()}</div>
+	{/if}
 </div>
 
 <style>
@@ -31,5 +44,9 @@
 		max-width: 34ch;
 		font-size: 0.875rem;
 		color: var(--color-text-secondary);
+	}
+
+	.empty__action {
+		margin-top: var(--space-2);
 	}
 </style>

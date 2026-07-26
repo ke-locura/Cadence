@@ -1,46 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import {
-	activeGlobalNav,
-	homeRoute,
-	importRoute,
-	newProjectRoute,
-	novelRoute,
-	projectOverviewRoute,
-	projectSettingsRoute,
-	projectsRoute,
-	screenplayRoute,
-	workspaceRoute
-} from './routes';
+import { activeGlobalNav, globalNav, homeRoute, projectOpenRoute, projectsRoute } from './routes';
 
 describe('route helpers', () => {
-	it('builds the global destinations', () => {
+	it('builds the destinations that exist', () => {
 		expect(homeRoute()).toBe('/');
 		expect(projectsRoute()).toBe('/projects');
-		expect(importRoute()).toBe('/import');
-		expect(newProjectRoute()).toBe('/projects/new');
 	});
 
-	it('carries a preselected writing type into the new project flow', () => {
-		expect(newProjectRoute('screenplay')).toBe('/projects/new?type=screenplay');
-		expect(newProjectRoute('novel')).toBe('/projects/new?type=novel');
-	});
-
-	it('uses the singular project namespace', () => {
-		expect(projectOverviewRoute('abc123')).toBe('/project/abc123');
-		expect(screenplayRoute('abc123')).toBe('/project/abc123/screenplay');
-		expect(novelRoute('abc123')).toBe('/project/abc123/novel');
-		expect(projectSettingsRoute('abc123')).toBe('/project/abc123/settings');
-	});
-
-	it('derives the workspace route from the project type', () => {
-		expect(workspaceRoute('abc', 'screenplay')).toBe('/project/abc/screenplay');
-		expect(workspaceRoute('abc', 'novel')).toBe('/project/abc/novel');
+	it('opens a project by id', () => {
+		expect(projectOpenRoute('abc123')).toBe('/projects/abc123');
 	});
 
 	it('encodes ids so an unusual id cannot break out of its segment', () => {
-		expect(projectOverviewRoute('a/b')).toBe('/project/a%2Fb');
-		expect(novelRoute('a b')).toBe('/project/a%20b/novel');
-		expect(projectOverviewRoute('a?b=1')).toBe('/project/a%3Fb%3D1');
+		expect(projectOpenRoute('a/b')).toBe('/projects/a%2Fb');
+		expect(projectOpenRoute('a b')).toBe('/projects/a%20b');
+		expect(projectOpenRoute('a?b=1')).toBe('/projects/a%3Fb%3D1');
+	});
+});
+
+describe('globalNav', () => {
+	it('lists only destinations that resolve to a real route', () => {
+		expect(globalNav().map((item) => item.id)).toEqual(['home', 'projects']);
+	});
+
+	it('gives every item a path', () => {
+		for (const item of globalNav()) {
+			expect(item.path).toBeTruthy();
+			expect(item.label).toBeTruthy();
+		}
 	});
 });
 

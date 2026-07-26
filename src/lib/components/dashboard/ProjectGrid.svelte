@@ -1,27 +1,25 @@
 <script lang="ts">
+	import type { ResolvedPathname } from '$app/types';
 	import ProjectCard from './ProjectCard.svelte';
-	import EmptyState from './EmptyState.svelte';
+	import type { ProjectCardAction } from './card-actions';
 	import type { Project } from '$lib/project/types';
 
 	interface Props {
 		projects: Project[];
-		onOpen?: (project: Project) => void;
+		href: (project: Project) => ResolvedPathname;
+		actions?: (project: Project) => ProjectCardAction[];
 	}
 
-	let { projects, onOpen }: Props = $props();
+	let { projects, href, actions }: Props = $props();
 </script>
 
-{#if projects.length === 0}
-	<EmptyState />
-{:else}
-	<ul class="grid">
-		{#each projects as project (project.id)}
-			<li>
-				<ProjectCard {project} {onOpen} />
-			</li>
-		{/each}
-	</ul>
-{/if}
+<ul class="grid">
+	{#each projects as project (project.id)}
+		<li>
+			<ProjectCard {project} href={href(project)} actions={actions?.(project) ?? []} />
+		</li>
+	{/each}
+</ul>
 
 <style>
 	.grid {

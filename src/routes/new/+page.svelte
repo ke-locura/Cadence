@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { projectOpenRoute, projectsRoute } from '$lib/navigation/routes';
 	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
 	import CreateProjectDialog from '$lib/components/project/CreateProjectDialog.svelte';
 	import type { Project } from '$lib/project/types';
 	import { runViewTransition } from '$lib/util/view-transitions';
 
 	function onProjectCreated(project: Project): void {
-		void runViewTransition(() => goto(resolve('/projects/[projectId]', { projectId: project.id })));
+		void runViewTransition(() => goto(projectOpenRoute(project.id)));
 	}
 
 	function onClose(): void {
-		void runViewTransition(() => goto(resolve('/')));
+		void runViewTransition(() => goto(projectsRoute()));
 	}
 </script>
 

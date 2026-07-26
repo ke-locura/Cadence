@@ -41,7 +41,7 @@ async function expectNoSeriousAccessibilityViolations(page: Page, selector: stri
 test('uses icon.png for the shared brand and favicon without the old signal mark', async ({
 	page
 }) => {
-	await page.goto('/');
+	await page.goto('/projects');
 
 	const dashboardLogo = page.locator('.cadence-logo img').first();
 	await expect(dashboardLogo).toBeVisible();
@@ -192,7 +192,7 @@ test('flushes a focused Scene Card before Home and restores its mode, scene, and
 	await page.keyboard.type(marker);
 	await expect(whatHappens).toHaveValue(marker);
 	await page.locator('.focus-controls').getByRole('button', { name: 'Back to projects' }).click();
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL('/projects');
 
 	await page.getByText(SEEDED_PROJECT_TITLE, { exact: true }).first().click();
 	await expect(page).toHaveURL(SEEDED_PROJECT_PATH);
@@ -214,7 +214,7 @@ test('provides save-safe Home actions inside Project Settings and Print Preview'
 	await expect(dialog).toBeVisible();
 	await dialog.getByLabel('Title').fill('The Last Broadcast Home Check');
 	await dialog.getByRole('button', { name: 'Back to projects' }).click();
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL('/projects');
 	await expect(
 		page.getByText('The Last Broadcast Home Check', { exact: true }).first()
 	).toBeVisible();
@@ -227,7 +227,7 @@ test('provides save-safe Home actions inside Project Settings and Print Preview'
 	dialog = page.getByRole('dialog', { name: 'Print preview' });
 	await expect(dialog).toBeVisible();
 	await dialog.getByRole('button', { name: 'Back to projects' }).click();
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL('/projects');
 	await expect(
 		page.getByText('The Last Broadcast Home Check', { exact: true }).first()
 	).toBeVisible();

@@ -11,6 +11,7 @@ import {
 	proseMirrorToDocument,
 	proseMirrorToElements,
 	normalizeScreenplayEditorElements,
+	retitleDocument,
 	findSceneRange,
 	parseSceneHeading,
 	sortElementsByPosition,
@@ -452,18 +453,7 @@ export class EditorSession {
 	}
 
 	private documentWithTitle(title: string): ScriptDocument {
-		const timestamp = nowIso();
-		const elements = this.document.elements.map((element) =>
-			element.type === 'title_page_field' && element.metadata.field === 'title'
-				? {
-						...element,
-						text: title,
-						updatedAt: timestamp,
-						revision: element.revision + 1
-					}
-				: element
-		);
-		return buildDocument({ ...this.document, title }, elements, timestamp);
+		return retitleDocument(this.document, title, nowIso());
 	}
 
 	updateTitle(title: string): void {

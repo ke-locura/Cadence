@@ -92,16 +92,6 @@ export function parseProjectType(raw: string | null | undefined): ProjectType | 
 	return candidate ?? null;
 }
 
-/** The canonical workspace route for a project, derived only from its type. */
-export function workspaceRouteFor(project: Pick<Project, 'id' | 'projectType'>): string {
-	return `/project/${project.id}/${PROJECT_TYPE_META[project.projectType].workspaceSegment}`;
-}
-
-/** The canonical overview route for a project. */
-export function overviewRouteFor(projectId: string): string {
-	return `/project/${projectId}`;
-}
-
 export type ValidatedCreateProjectInput = z.infer<typeof createProjectInputSchema>;
 
 const isoDatetime = z.iso.datetime();

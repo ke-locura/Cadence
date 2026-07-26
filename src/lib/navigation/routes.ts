@@ -1,51 +1,39 @@
-import { PROJECT_TYPE_META, type ProjectType } from '$lib/project/types';
+import { resolve } from '$app/paths';
+import type { ResolvedPathname } from '$app/types';
 
 /**
  * Every Cadence URL is built here. Components import these helpers rather than
  * assembling paths by hand, so the canonical shape changes in one place and a
  * project id can never reach a URL unencoded.
+ *
+ * Every helper is backed by `resolve()` against a real SvelteKit route id, which
+ * makes the registry refuse to name a destination that does not exist: writing
+ * the helper before its route stops the build. Helpers are therefore added in
+ * the same commit as the route they point at, never ahead of it. That invariant
+ * is what keeps navigation free of dead ends.
  */
 
-export function homeRoute(): string {
-	return '/';
+export function homeRoute(): ResolvedPathname {
+	return resolve('/');
 }
 
-export function projectsRoute(): string {
-	return '/projects';
+export function projectsRoute(): ResolvedPathname {
+	return resolve('/projects');
 }
 
-export function newProjectRoute(type?: ProjectType): string {
-	return type ? `/projects/new?type=${type}` : '/projects/new';
+/**
+ * `resolve()` substitutes route parameters verbatim, so an id containing `/`,
+ * `?` or a space would escape its segment. Ids reach Cadence from local storage
+ * and from imported `.cadence` manifests, neither of which is trusted to be
+ * path-safe, so every id is encoded here before it becomes part of a URL.
+ */
+function pathSafe(projectId: string): string {
+	return encodeURIComponent(projectId);
 }
 
-export function importRoute(): string {
-	return '/import';
-}
-
-/** Project ids come from storage and from the URL, so they are always encoded. */
-function projectSegment(projectId: string): string {
-	return `/project/${encodeURIComponent(projectId)}`;
-}
-
-export function projectOverviewRoute(projectId: string): string {
-	return projectSegment(projectId);
-}
-
-export function screenplayRoute(projectId: string): string {
-	return `${projectSegment(projectId)}/screenplay`;
-}
-
-export function novelRoute(projectId: string): string {
-	return `${projectSegment(projectId)}/novel`;
-}
-
-export function projectSettingsRoute(projectId: string): string {
-	return `${projectSegment(projectId)}/settings`;
-}
-
-/** The workspace a project opens into, decided only by its canonical type. */
-export function workspaceRoute(projectId: string, type: ProjectType): string {
-	return `${projectSegment(projectId)}/${PROJECT_TYPE_META[type].workspaceSegment}`;
+/** Where a library card opens to. */
+export function projectOpenRoute(projectId: string): ResolvedPathname {
+	return resolve('/projects/[projectId]', { projectId: pathSafe(projectId) });
 }
 
 export const GLOBAL_NAV_IDS = ['home', 'projects', 'new', 'import'] as const;
@@ -54,15 +42,19 @@ export type GlobalNavId = (typeof GLOBAL_NAV_IDS)[number];
 export interface GlobalNavItem {
 	id: GlobalNavId;
 	label: string;
-	path: string;
+	path: ResolvedPathname;
 }
 
-export const GLOBAL_NAV: GlobalNavItem[] = [
-	{ id: 'home', label: 'Home', path: homeRoute() },
-	{ id: 'projects', label: 'Projects', path: projectsRoute() },
-	{ id: 'new', label: 'New Project', path: '/projects/new' },
-	{ id: 'import', label: 'Import', path: importRoute() }
-];
+/**
+ * The global destinations that exist and work. Items are added as their routes
+ * land, so the sidebar can never render a control that goes nowhere.
+ */
+export function globalNav(): GlobalNavItem[] {
+	return [
+		{ id: 'home', label: 'Home', path: homeRoute() },
+		{ id: 'projects', label: 'Projects', path: projectsRoute() }
+	];
+}
 
 /**
  * Which global destination a pathname belongs to.

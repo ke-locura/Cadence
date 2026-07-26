@@ -4,6 +4,7 @@ import { sampleProjects, type SampleProjectSeed } from '$lib/data/sample-project
 import {
 	createTitlePageField,
 	reindexPositions,
+	retitleDocument,
 	scriptDocumentSchema,
 	type ScriptDocument
 } from '$lib/screenplay';
@@ -398,6 +399,52 @@ export async function loadWorkspaceData(projectId: string): Promise<WorkspaceLoa
 				error instanceof Error ? error.message : 'Failed to open the project from local storage.'
 		};
 	}
+}
+
+/**
+ * Rename a project from outside the editor.
+ *
+ * The title lives in two canonical places: the project row the library reads,
+ * and the screenplay's own title page. Writing one without the other is how a
+ * project ends up called two different things, so both move in one transaction
+ * or neither does.
+ */
+export async function renameProject(projectId: string, title: string): Promise<Project> {
+	const trimmed = title.trim();
+	if (!trimmed) throw new Error('Enter a project title.');
+	if (trimmed.length > PROJECT_TITLE_MAX_LENGTH) {
+		throw new Error(`Keep the title under ${PROJECT_TITLE_MAX_LENGTH} characters.`);
+	}
+
+	const stored = await projectsRepo.getProject(projectId);
+	if (!stored) throw new Error('This project could not be found on this device.');
+	const parsed = projectSchema.safeParse(stored);
+	if (!parsed.success) throw new Error(projectReadError(stored));
+
+	const now = new Date().toISOString();
+	const renamed = projectSchema.parse({ ...parsed.data, title: trimmed, updatedAt: now });
+
+	const db = getDb();
+	await db.transaction('rw', db.projects, db.documents, async () => {
+		await db.projects.put(renamed);
+		const storedDocument =
+			(await db.documents.get(renamed.documentId)) ??
+			(await db.documents.where('projectId').equals(renamed.id).first());
+		if (!storedDocument) return;
+		const document = scriptDocumentSchema.safeParse(storedDocument.document);
+		// A document Cadence cannot parse is left exactly as it is. The rename
+		// still lands on the project row, and recovery stays possible.
+		if (!document.success) return;
+		const retitled = scriptDocumentSchema.parse(retitleDocument(document.data, trimmed, now));
+		await db.documents.put({
+			id: storedDocument.id,
+			projectId: storedDocument.projectId,
+			document: retitled,
+			updatedAt: now
+		});
+	});
+
+	return renamed;
 }
 
 export async function listStoredProjects(): Promise<Project[]> {

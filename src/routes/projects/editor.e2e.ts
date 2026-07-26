@@ -83,7 +83,7 @@ test('completes the Midnight Run writer journey through persistence and PDF', as
 		};
 	});
 
-	await page.goto('/');
+	await page.goto('/projects');
 	const newProject = page.getByRole('button', { name: 'New project' }).first();
 	await expect(newProject).toBeEnabled({ timeout: 15_000 });
 	await newProject.click();
@@ -221,7 +221,7 @@ test('completes the Midnight Run writer journey through persistence and PDF', as
 	expect(pdf.getPageCount()).toBeGreaterThan(0);
 
 	await page.getByRole('button', { name: 'Back to projects' }).click();
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL('/projects');
 	await expect(page.getByText('Midnight Run', { exact: true }).first()).toBeVisible();
 	await page.getByText('Midnight Run', { exact: true }).first().click();
 	await expect(page).toHaveURL(projectUrl);
@@ -257,7 +257,7 @@ test('keeps Scene Cards as manual outlines through drafting, recovery, and scree
 		);
 	});
 
-	await page.goto('/');
+	await page.goto('/projects');
 	await page.getByRole('button', { name: 'New project' }).first().click();
 
 	const createDialog = page.getByRole('dialog', { name: 'New screenplay' });
@@ -578,7 +578,7 @@ test('keeps Scene Cards as manual outlines through drafting, recovery, and scree
 	const settings = page.getByRole('dialog', { name: 'Project settings' });
 	await settings.getByRole('button', { name: 'Delete project' }).click();
 	await settings.getByRole('button', { name: 'Delete permanently' }).click();
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL('/projects');
 	await expect(page.getByText(title, { exact: true })).toHaveCount(0);
 
 	const fileChooserPromise = page.waitForEvent('filechooser');

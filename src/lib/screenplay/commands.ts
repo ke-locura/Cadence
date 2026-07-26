@@ -42,6 +42,27 @@ export function buildDocument(
 	};
 }
 
+/**
+ * Retitle a screenplay.
+ *
+ * A screenplay carries its title twice: as document metadata, and as the title
+ * page field a reader actually sees. Updating one without the other is how a
+ * project comes to be called two different things, so every rename in Cadence
+ * goes through here: the editor's title bar and the library's rename alike.
+ */
+export function retitleDocument(
+	document: ScriptDocument,
+	title: string,
+	timestamp = new Date().toISOString()
+): ScriptDocument {
+	const elements = document.elements.map((element) =>
+		element.type === 'title_page_field' && element.metadata.field === 'title'
+			? { ...element, text: title, updatedAt: timestamp, revision: element.revision + 1 }
+			: element
+	);
+	return buildDocument({ ...document, title }, elements, timestamp);
+}
+
 /** Replace a single element by id, returning a new element array. */
 export function replaceElement(
 	elements: readonly ScreenplayElement[],

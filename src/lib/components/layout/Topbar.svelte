@@ -4,6 +4,7 @@
 	import Input from '$lib/components/ui/Input.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import { homeRoute } from '$lib/navigation/routes';
 
 	interface Props {
 		title: string;
@@ -29,9 +30,9 @@
 				<Icon name="menu" size={20} />
 			</IconButton>
 		</span>
-		<span class="topbar__logo">
+		<a class="topbar__logo" href={homeRoute()} aria-label="Cadence home">
 			<CadenceLogo size="compact" decorative />
-		</span>
+		</a>
 		<h1 class="topbar__title">{title}</h1>
 	</div>
 

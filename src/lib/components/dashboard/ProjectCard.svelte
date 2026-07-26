@@ -1,60 +1,64 @@
 <script lang="ts">
+	import type { ResolvedPathname } from '$app/types';
 	import Card from '$lib/components/ui/Card.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import ProjectCardMenu from './ProjectCardMenu.svelte';
+	import type { ProjectCardAction } from './card-actions';
+	import { statusMeta, type Project } from '$lib/project/types';
 	import {
-		formatCardLabel,
-		relativeTime,
-		runtimeLabel,
-		statusMeta,
-		type Project
-	} from '$lib/project/types';
+		projectEditedLabel,
+		projectFormatLabel,
+		projectProgressLabel,
+		projectTypeLabel
+	} from '$lib/project/library';
 	import { safeViewTransitionName } from '$lib/util/view-transitions';
 
 	interface Props {
 		project: Project;
-		onOpen?: (project: Project) => void;
+		/** Where the card opens. A real href, so Enter, middle-click and back all work. */
+		href: ResolvedPathname;
+		/** Only the actions that are actually supported; an empty list hides the menu. */
+		actions?: ProjectCardAction[];
 	}
 
-	let { project, onOpen }: Props = $props();
+	let { project, href, actions = [] }: Props = $props();
 
 	const status = $derived(statusMeta[project.status]);
-	const format = $derived(formatCardLabel[project.format]);
-	const runtime = $derived(runtimeLabel(project.estimatedRuntimeMinutes));
-	const lastEdited = $derived(relativeTime(project.updatedAt));
+	const typeLabel = $derived(projectTypeLabel(project));
+	const formatLabel = $derived(projectFormatLabel(project));
+	const progress = $derived(projectProgressLabel(project));
+	const lastEdited = $derived(projectEditedLabel(project));
 	const transitionName = $derived(safeViewTransitionName('cadence-project-card', project.id));
 </script>
 
 <Card variant="interactive">
-	<article class="pcard" style={`view-transition-name:${transitionName}`}>
+	<article
+		class="pcard"
+		data-testid="project-card"
+		style={`view-transition-name:${transitionName}`}
+	>
 		<div class="pcard__head">
-			<CadenceLogo size="compact" decorative />
-			<h3 class="pcard__title">
-				<button type="button" class="pcard__open" onclick={() => onOpen?.(project)}>
-					{project.title}
-				</button>
-			</h3>
+			<div class="pcard__heading">
+				<h3 class="pcard__title">
+					<a class="pcard__open" data-testid="project-card-open" {href}>{project.title}</a>
+				</h3>
+				<p class="pcard__format">{formatLabel}</p>
+			</div>
+			<ProjectCardMenu projectTitle={project.title} {actions} />
 		</div>
 
-		<p class="pcard__format">{format}</p>
+		<Badge variant="purple">{typeLabel}</Badge>
 
-		<details class="pcard__details">
-			<summary>Details</summary>
-			<dl class="pcard__meta">
-				<div class="pcard__meta-item">
-					<dt>Pages</dt>
-					<dd>{project.pageCount}</dd>
-				</div>
-				<div class="pcard__meta-item">
-					<dt>Runtime</dt>
-					<dd>{runtime}</dd>
-				</div>
-				<div class="pcard__meta-item">
-					<dt>Edited</dt>
-					<dd>{lastEdited}</dd>
-				</div>
-			</dl>
-		</details>
+		<dl class="pcard__meta">
+			<div class="pcard__meta-item">
+				<dt>Progress</dt>
+				<dd>{progress}</dd>
+			</div>
+			<div class="pcard__meta-item">
+				<dt>Edited</dt>
+				<dd>{lastEdited}</dd>
+			</div>
+		</dl>
 
 		<div class="pcard__footer">
 			<Badge variant={status.badge} dot>{status.label}</Badge>
@@ -66,6 +70,7 @@
 	.pcard {
 		display: flex;
 		flex-direction: column;
+		align-items: flex-start;
 		gap: var(--space-3);
 		padding: var(--space-4);
 	}
@@ -73,8 +78,13 @@
 	.pcard__head {
 		display: flex;
 		align-items: flex-start;
-		justify-content: flex-start;
+		justify-content: space-between;
 		gap: var(--space-2);
+		width: 100%;
+	}
+
+	.pcard__heading {
+		min-width: 0;
 	}
 
 	.pcard__title {
@@ -84,14 +94,13 @@
 		min-width: 0;
 	}
 
-	/* Stretch the title button across the whole card so the entire surface is clickable,
-	   while the overflow button stays above it via its own stacking context. */
+	/* Stretch the open link across the whole card so the entire surface is clickable,
+	   while the actions menu stays above it via its own stacking context. */
 	.pcard__open {
 		display: block;
-		width: 100%;
-		text-align: left;
 		color: inherit;
-		background: transparent;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.pcard__open::after {
@@ -102,29 +111,15 @@
 	}
 
 	.pcard__format {
+		margin-top: 2px;
 		font-size: 0.8125rem;
 		color: var(--color-text-muted);
-		margin-top: -6px;
 	}
 
 	.pcard__meta {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-4);
-		padding-top: var(--space-3);
-	}
-
-	.pcard__details {
-		position: relative;
-		z-index: 1;
-		font-size: 0.75rem;
-		color: var(--color-text-muted);
-	}
-
-	.pcard__details summary {
-		width: fit-content;
-		cursor: pointer;
-		font-weight: 600;
 	}
 
 	.pcard__meta-item {

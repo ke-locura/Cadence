@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { X } from '@lucide/svelte';
 	import WorkspaceNavigation from './WorkspaceNavigation.svelte';
 	import WorkspaceTopbar from './WorkspaceTopbar.svelte';
@@ -17,6 +16,7 @@
 	import CreateProjectDialog from '$lib/components/project/CreateProjectDialog.svelte';
 	import PrintPreviewDialog from '$lib/components/editor/PrintPreviewDialog.svelte';
 	import { notesRepo, projectsRepo } from '$lib/db';
+	import { projectOpenRoute, projectsRoute } from '$lib/navigation/routes';
 	import type { EditorSession } from '$lib/stores/editor-store.svelte';
 	import type { WorkspaceState } from '$lib/stores/workspace-store.svelte';
 	import { runViewTransition } from '$lib/util/view-transitions';
@@ -128,7 +128,7 @@
 			await session.dispose();
 			workspace.stopPersistenceWithoutWrite();
 			workspace.closeSettings();
-			await runViewTransition(() => goto(resolve('/')));
+			await runViewTransition(() => goto(projectsRoute()));
 		} catch (error) {
 			logInternalError('project-delete', error);
 			session.notice =
@@ -143,7 +143,7 @@
 			return;
 		}
 		workspace.closeCreate();
-		await goto(resolve('/projects/[projectId]', { projectId: project.id }));
+		await goto(projectOpenRoute(project.id));
 	}
 
 	async function returnToDashboard(): Promise<void> {
@@ -156,7 +156,7 @@
 					'Your latest changes could not be saved locally. Retry save before leaving.';
 				return;
 			}
-			await goto(resolve('/'));
+			await goto(projectsRoute());
 		} finally {
 			returningHome = false;
 		}

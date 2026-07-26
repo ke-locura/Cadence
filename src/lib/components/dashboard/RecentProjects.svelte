@@ -1,41 +1,37 @@
 <script lang="ts">
+	import type { ResolvedPathname } from '$app/types';
 	import Badge from '$lib/components/ui/Badge.svelte';
-	import {
-		formatCardLabel,
-		relativeTime,
-		runtimeLabel,
-		statusMeta,
-		type Project
-	} from '$lib/project/types';
+	import { statusMeta, type Project } from '$lib/project/types';
+	import { projectEditedLabel, projectFormatLabel, projectTypeLabel } from '$lib/project/library';
 
 	interface Props {
 		projects: Project[];
-		onOpen?: (project: Project) => void;
+		href: (project: Project) => ResolvedPathname;
+		headingId?: string;
 	}
 
-	let { projects, onOpen }: Props = $props();
+	let { projects, href, headingId = 'recent-heading' }: Props = $props();
 </script>
 
 {#if projects.length > 0}
-	<section class="recent" aria-labelledby="recent-heading">
-		<h2 id="recent-heading" class="recent__heading">Recent</h2>
+	<section class="recent" data-testid="recent-projects" aria-labelledby={headingId}>
+		<h2 id={headingId} class="recent__heading">Recent</h2>
 		<ul class="recent__list">
 			{#each projects as project (project.id)}
 				<li>
-					<button type="button" class="recent__row" onclick={() => onOpen?.(project)}>
+					<a class="recent__row" href={href(project)}>
 						<span class="recent__main">
 							<span class="recent__title">{project.title}</span>
-							<span class="recent__sub">
-								{formatCardLabel[project.format]} · {runtimeLabel(project.estimatedRuntimeMinutes)}
-							</span>
+							<span class="recent__sub">{projectFormatLabel(project)}</span>
 						</span>
-						<span class="recent__badge">
+						<span class="recent__badges">
+							<Badge variant="purple">{projectTypeLabel(project)}</Badge>
 							<Badge variant={statusMeta[project.status].badge} dot>
 								{statusMeta[project.status].label}
 							</Badge>
 						</span>
-						<span class="recent__edited">{relativeTime(project.updatedAt)}</span>
-					</button>
+						<span class="recent__edited">{projectEditedLabel(project)}</span>
+					</a>
 				</li>
 			{/each}
 		</ul>
@@ -72,6 +68,7 @@
 		width: 100%;
 		min-height: 56px;
 		padding: var(--space-3) var(--space-4);
+		color: inherit;
 		text-align: left;
 		background: transparent;
 		transition: background-color 0.15s ease;
@@ -104,10 +101,22 @@
 		color: var(--color-text-muted);
 	}
 
+	.recent__badges {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
 	.recent__edited {
 		font-size: 0.75rem;
 		color: var(--color-text-muted);
 		white-space: nowrap;
+	}
+
+	@media (max-width: 720px) {
+		.recent__badges {
+			display: none;
+		}
 	}
 
 	@media (max-width: 520px) {
