@@ -14,6 +14,7 @@ import {
 	projectSchema,
 	type Project,
 	type ProjectFormat,
+	type ProjectType,
 	type ProjectStatus
 } from '$lib/project/types';
 import { createDefaultWorkspaceRecord } from '$lib/workspace/schema';
@@ -22,6 +23,8 @@ import { generateId } from '$lib/util/id';
 export interface CreateProjectInput {
 	title: string;
 	author?: string;
+	projectType?: ProjectType;
+	description?: string;
 	format: ProjectFormat;
 	status?: ProjectStatus;
 }
@@ -87,6 +90,8 @@ export async function createProjectWithDocument(input: CreateProjectInput): Prom
 	const project = projectSchema.parse({
 		id: projectId,
 		title: validInput.title,
+		projectType: validInput.projectType,
+		description: validInput.description,
 		format: validInput.format,
 		status: validInput.status ?? template.defaultStatus,
 		writingMode: validInput.writingMode,

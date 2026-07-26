@@ -122,6 +122,35 @@ export class CadenceDatabase extends Dexie {
 			workspaces: 'projectId, updatedAt',
 			entities: 'projectId, updatedAt'
 		});
+		// v5 adds the projectType discriminator. `projectSchema` defaults it to
+		// 'screenplay', so reads already work without this migration; the upgrade
+		// exists so the value is physically stored and therefore indexable, which
+		// the projects library needs to filter by writing type.
+		//
+		// Every row that predates this version is a screenplay: the product had
+		// no other project type, so the backfill is a statement of fact rather
+		// than a guess. It is additive and idempotent.
+		this.version(5)
+			.stores({
+				projects: 'id, updatedAt, status, projectType',
+				documents: 'id, projectId',
+				snapshots: 'id, documentId, projectId, createdAt',
+				sessions: 'id, projectId, startedAt',
+				notes: 'id, projectId',
+				comments:
+					'id, projectId, documentId, threadId, sceneId, elementId, status, parentId, createdAt, [projectId+status], [projectId+documentId], [threadId+createdAt]',
+				workspaces: 'projectId, updatedAt',
+				entities: 'projectId, updatedAt'
+			})
+			.upgrade(async (transaction) => {
+				await transaction
+					.table('projects')
+					.toCollection()
+					.modify((project: { projectType?: string; description?: string }) => {
+						project.projectType ??= 'screenplay';
+						project.description ??= '';
+					});
+			});
 	}
 }
 

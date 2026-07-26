@@ -1,6 +1,36 @@
 import { z } from 'zod';
 
-/** Cadence is a screenplay-only product: every format here is a screenplay sub-type. */
+/**
+ * The writing type a project is. This is the canonical discriminator: it decides
+ * which workspace a project opens into, which editor schema applies, and which
+ * export formats are offered. It is chosen at creation and never inferred from
+ * the route, the title, or the file name.
+ */
+export const PROJECT_TYPES = ['screenplay', 'novel', 'storybook'] as const;
+export type ProjectType = (typeof PROJECT_TYPES)[number];
+
+export const PROJECT_TYPE_META: Record<
+	ProjectType,
+	{ label: string; description: string; workspaceSegment: string }
+> = {
+	screenplay: {
+		label: 'Screenplay',
+		description: 'Plan scenes on cards, then draft and format the script.',
+		workspaceSegment: 'screenplay'
+	},
+	novel: {
+		label: 'Novel',
+		description: 'Organise chapters and write the manuscript.',
+		workspaceSegment: 'novel'
+	},
+	storybook: {
+		label: 'Storybook',
+		description: 'Build the book page by page, words beside pictures.',
+		workspaceSegment: 'storybook'
+	}
+};
+
+/** Screenplay sub-types. Only meaningful when `projectType` is 'screenplay'. */
 export const PROJECT_FORMATS = ['blank', 'feature', 'tv_episode', 'short_film'] as const;
 export type ProjectFormat = (typeof PROJECT_FORMATS)[number];
 
@@ -27,6 +57,7 @@ export const WRITING_MODE_META: Record<WritingMode, { label: string; description
 
 export const PROJECT_TITLE_MAX_LENGTH = 120;
 export const PROJECT_AUTHOR_MAX_LENGTH = 120;
+export const PROJECT_DESCRIPTION_MAX_LENGTH = 500;
 
 export const createProjectInputSchema = z.object({
 	title: z
@@ -42,10 +73,39 @@ export const createProjectInputSchema = z.object({
 			`Keep the author name under ${PROJECT_AUTHOR_MAX_LENGTH} characters.`
 		)
 		.optional(),
+	projectType: z.enum(PROJECT_TYPES).default('screenplay'),
+	description: z
+		.string()
+		.trim()
+		.max(
+			PROJECT_DESCRIPTION_MAX_LENGTH,
+			`Keep the description under ${PROJECT_DESCRIPTION_MAX_LENGTH} characters.`
+		)
+		.default(''),
 	format: z.enum(PROJECT_FORMATS),
 	writingMode: z.enum(WRITING_MODES).default('bound'),
 	status: z.enum(PROJECT_STATUSES).optional()
 });
+
+/**
+ * Parse an untrusted `?type=` query value. Returns null rather than guessing, so
+ * a malformed link lands on the chooser instead of silently creating the wrong
+ * kind of project.
+ */
+export function parseProjectType(raw: string | null | undefined): ProjectType | null {
+	const candidate = PROJECT_TYPES.find((type) => type === raw);
+	return candidate ?? null;
+}
+
+/** The canonical workspace route for a project, derived only from its type. */
+export function workspaceRouteFor(project: Pick<Project, 'id' | 'projectType'>): string {
+	return `/project/${project.id}/${PROJECT_TYPE_META[project.projectType].workspaceSegment}`;
+}
+
+/** The canonical overview route for a project. */
+export function overviewRouteFor(projectId: string): string {
+	return `/project/${projectId}`;
+}
 
 export type ValidatedCreateProjectInput = z.infer<typeof createProjectInputSchema>;
 
@@ -59,6 +119,13 @@ const isoDatetime = z.iso.datetime();
 export const projectSchema = z.object({
 	id: z.string().min(1),
 	title: z.string().min(1),
+	/**
+	 * Defaulted rather than required so every project row written before this
+	 * field existed still parses. Those rows are all screenplays, which is why
+	 * the default is safe and why no data migration is needed to read them.
+	 */
+	projectType: z.enum(PROJECT_TYPES).default('screenplay'),
+	description: z.string().max(PROJECT_DESCRIPTION_MAX_LENGTH).default(''),
 	format: z.enum(PROJECT_FORMATS),
 	status: z.enum(PROJECT_STATUSES),
 	writingMode: z.enum(WRITING_MODES).default('bound'),
