@@ -2,7 +2,7 @@
 
 Cadence is an open-source, local-first screenplay editor with industry-standard formatting, local persistence, interchange, and export.
 
-Cadence currently presents screenplay projects only. Novel, storybook, article, poetry, and other general-writing modes are intentionally outside the active product surface.
+Cadence has exactly two project types: Screenplay, which ships today, and Novel, which is being built. Article, poetry, storybook, and other general-writing modes are intentionally outside the product surface. See `docs/adr/ADR-004-SUPPORTED-PROJECT-TYPES.md`.
 
 ## Core architecture
 

@@ -18,7 +18,7 @@ Cadence supports exactly one writing type today. Verified:
   This is a view toggle, not a format choice.
 - **`src/lib/novel/` does not exist.** Verified by directory listing. There are
   no novel schemas, services, stores, editors, or persistence modules.
-- No storybook code exists. The word does not appear in `src/`.
+- No third writing type exists or is approved. See ADR-004.
 - No audio-to-script, translation, or paragraph-conversion feature exists.
   `scriptDocumentSchema` carries `language` and `direction` fields and there is
   an `rtlDocument` fixture, but no translation feature is built on them.
@@ -50,7 +50,9 @@ Format-specific, never unified:
   and dual-dialogue rules, Fountain and FDX serialisation.
 - Novel: parts, chapters, scenes, per-scene prose documents, word-count
   progress, DOCX and EPUB assembly.
-- Storybook: pages and spreads, image plus text regions, fixed page count.
+
+Screenplay and Novel are the only two writing types Cadence supports. See
+ADR-004.
 
 ## Alternatives Considered
 
@@ -122,8 +124,9 @@ Design proposals for this work already exist in `docs/NOVEL_ARCHITECTURE.md` and
 ADRs `0001` through `0006`. They are proposals. No code implements them, and the
 measurement that ADR `0002` was made conditional on has not been run.
 
-Storybook and any further writing type are not designed at all. They should not
-appear in production navigation until they exist, per the dead-control policy.
+No further writing type is approved. Per ADR-004, adding one requires explicit
+product approval and the workspace that makes it real, and it must not appear in
+production navigation until it exists, per the dead-control policy.
 
 ## Test Impact
 

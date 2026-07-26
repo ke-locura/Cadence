@@ -39,6 +39,31 @@ describe('projectType discriminator', () => {
 		expect(() => projectSchema.parse({ ...legacyRow, projectType: 'poem' })).toThrow();
 	});
 
+	it('supports exactly Screenplay and Novel', () => {
+		expect(PROJECT_TYPES).toEqual(['screenplay', 'novel']);
+	});
+
+	/**
+	 * `storybook` briefly appeared in the union during the Phase 0 audit and was
+	 * never approved, never offered by any creation surface, and never written to
+	 * a project row. It is pinned here so the type cannot drift back in unnoticed.
+	 */
+	it('does not offer storybook as a writing type', () => {
+		expect(PROJECT_TYPES).not.toContain('storybook');
+		expect(parseProjectType('storybook')).toBeNull();
+	});
+
+	/**
+	 * The compatibility path for any row carrying a retired type: the parse fails
+	 * so callers quarantine the row, and the untouched input is still readable.
+	 */
+	it('quarantines a retired type instead of rewriting the row', () => {
+		const retiredRow = { ...legacyRow, projectType: 'storybook' };
+		const parsed = projectSchema.safeParse(retiredRow);
+		expect(parsed.success).toBe(false);
+		expect(retiredRow.projectType).toBe('storybook');
+	});
+
 	it('keeps every declared type routable', () => {
 		for (const type of PROJECT_TYPES) {
 			expect(PROJECT_TYPE_META[type].workspaceSegment).toBeTruthy();
@@ -51,7 +76,6 @@ describe('parseProjectType', () => {
 	it('accepts each supported type', () => {
 		expect(parseProjectType('screenplay')).toBe('screenplay');
 		expect(parseProjectType('novel')).toBe('novel');
-		expect(parseProjectType('storybook')).toBe('storybook');
 	});
 
 	it('returns null for anything else, so a bad link cannot pick a type', () => {
@@ -69,9 +93,6 @@ describe('route helpers', () => {
 			'/project/abc/screenplay'
 		);
 		expect(workspaceRouteFor({ id: 'abc', projectType: 'novel' })).toBe('/project/abc/novel');
-		expect(workspaceRouteFor({ id: 'abc', projectType: 'storybook' })).toBe(
-			'/project/abc/storybook'
-		);
 	});
 
 	it('uses the singular project namespace for the overview', () => {

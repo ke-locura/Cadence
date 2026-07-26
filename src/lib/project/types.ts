@@ -6,7 +6,7 @@ import { z } from 'zod';
  * export formats are offered. It is chosen at creation and never inferred from
  * the route, the title, or the file name.
  */
-export const PROJECT_TYPES = ['screenplay', 'novel', 'storybook'] as const;
+export const PROJECT_TYPES = ['screenplay', 'novel'] as const;
 export type ProjectType = (typeof PROJECT_TYPES)[number];
 
 export const PROJECT_TYPE_META: Record<
@@ -22,11 +22,6 @@ export const PROJECT_TYPE_META: Record<
 		label: 'Novel',
 		description: 'Organise chapters and write the manuscript.',
 		workspaceSegment: 'novel'
-	},
-	storybook: {
-		label: 'Storybook',
-		description: 'Build the book page by page, words beside pictures.',
-		workspaceSegment: 'storybook'
 	}
 };
 
@@ -123,6 +118,12 @@ export const projectSchema = z.object({
 	 * Defaulted rather than required so every project row written before this
 	 * field existed still parses. Those rows are all screenplays, which is why
 	 * the default is safe and why no data migration is needed to read them.
+	 *
+	 * A value outside `PROJECT_TYPES` fails the parse instead of being coerced.
+	 * That is deliberate: a row Cadence cannot open is quarantined byte-for-byte
+	 * in IndexedDB rather than silently rewritten to a type its data does not
+	 * match. Removing a type from the union therefore preserves data instead of
+	 * converting it.
 	 */
 	projectType: z.enum(PROJECT_TYPES).default('screenplay'),
 	description: z.string().max(PROJECT_DESCRIPTION_MAX_LENGTH).default(''),

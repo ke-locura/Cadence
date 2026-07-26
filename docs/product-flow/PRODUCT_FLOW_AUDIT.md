@@ -200,11 +200,13 @@ connect to.
 ### Storybook
 
 ```text
-Maturity               Planned but nonexistent
+Maturity               Not an approved project type
 ```
 
-No storybook route, model, component, or test exists. The word does not appear
-in `src/`.
+No storybook route, model, component, or test exists. It briefly appeared as a
+third value in the `projectType` union during this audit and was removed once
+product confirmed it was never approved. See ADR-004, which also records why no
+persisted record can carry the value.
 
 ### Audio-to-script
 

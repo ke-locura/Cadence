@@ -137,6 +137,35 @@ describe('local persistence', () => {
 		expect(await getDb().projects.get(legacyRows[0].id)).toEqual(legacyRows[0]);
 	});
 
+	/**
+	 * `storybook` was never an approved writing type and no creation or import
+	 * path could ever write it, so this row cannot exist in the wild. The test
+	 * pins the behaviour anyway: a row carrying a retired projectType is skipped,
+	 * not converted, so removing a type from the union can never destroy data.
+	 */
+	it('quarantines a retired projectType without rewriting the stored row', async () => {
+		const screenplay = await createProjectFromTemplate({
+			title: 'Still Visible',
+			format: 'blank'
+		});
+		const retiredRow = {
+			...screenplay,
+			id: 'retired-type-1',
+			documentId: 'retired-document-1',
+			title: 'Retired Type',
+			projectType: 'storybook'
+		};
+		await getDb().projects.bulkPut([retiredRow] as never);
+
+		const visible = await listStoredProjects();
+		expect(visible.map((project) => project.id)).toEqual([screenplay.id]);
+		expect(await getDb().projects.get(retiredRow.id)).toEqual(retiredRow);
+
+		const directOpen = await loadWorkspaceData(retiredRow.id);
+		expect(directOpen.ok).toBe(false);
+		expect(await getDb().projects.get(retiredRow.id)).toEqual(retiredRow);
+	});
+
 	it('duplicates a project with fresh identities and remapped references', async () => {
 		const sourceProject = await createProjectFromTemplate({ title: 'Original', format: 'blank' });
 		const initial = await documentsRepo.getDocument(sourceProject.documentId);

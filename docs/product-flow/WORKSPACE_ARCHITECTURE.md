@@ -38,7 +38,7 @@ Three levels, never mixed in one control group.
 Level    Contains                                          Current home
 =======  ================================================  =====================================
 Global   Cadence home, Projects, New Project               layout/Sidebar.svelte
-Project  Overview, Screenplay, Novel, Storybook, Settings  does not exist
+Project  Overview, Screenplay, Novel, Settings             does not exist
 Editor   Outline, scenes, characters, locations, notes,    workspace/WorkspaceNavigation.svelte
          revisions, statistics, formatting, export         (currently flattened into one row)
 ```
@@ -66,15 +66,17 @@ Shared, because they are genuinely format-independent:
 Format-specific, and deliberately not unified:
 
 ```text
-Screenplay                          Novel                        Storybook
-==================================  ===========================  ==========================
-scene model derived from headings   parts, chapters, scenes      pages and spreads
-element types: action, character,   prose blocks with marks      image plus text regions
+Screenplay                          Novel
+==================================  ===========================
+scene model derived from headings   parts, chapters, scenes
+element types: action, character,   prose blocks with marks
 dialogue, parenthetical, transition
-page-based pagination               word-count progress          fixed page count
-dialogue and dual-dialogue rules    viewpoint and tense          reading age and layout
-Fountain, FDX, PDF export           DOCX, EPUB, PDF export       PDF and image export
+page-based pagination               word-count progress
+dialogue and dual-dialogue rules    viewpoint and tense
+Fountain, FDX, PDF export           DOCX, EPUB, PDF export
 ```
+
+These two are the whole set. See ADR-004.
 
 **An oversized universal document schema is rejected.** The repository provides
 direct evidence against it. `scriptDocumentSchema` in
@@ -98,9 +100,8 @@ Module                   Exists  Responsibilities                          Allow
 =======================  ======  ========================================  ===========================  ================================
 src/lib/projects/        no      Project CRUD, listing, trash, duplication persistence, util            must not import screenplay or novel
 src/lib/workspace/       yes     Workspace record schema and clamping      screenplay (today), util     should stop importing screenplay
-src/lib/screenplay/      yes     Screenplay domain, editor schema, export  util only                    must not import novel or storybook
+src/lib/screenplay/      yes     Screenplay domain, editor schema, export  util only                    must not import novel
 src/lib/novel/           no      Novel domain, editor schema, export       util, persistence            must not import screenplay
-src/lib/storybook/       no      Storybook domain and export               util, persistence            must not import screenplay or novel
 src/lib/persistence/     no      Dexie access, repositories, migrations    domain types only            must not import components
 src/lib/navigation/      no      Route resolution, capability registry     projects, util               must not import Dexie directly
 src/lib/motion/          yes     Particle physics, motion primitives       nothing from the domains     must not import project or editor state

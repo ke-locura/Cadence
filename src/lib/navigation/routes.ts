@@ -39,10 +39,6 @@ export function novelRoute(projectId: string): string {
 	return `${projectSegment(projectId)}/novel`;
 }
 
-export function storybookRoute(projectId: string): string {
-	return `${projectSegment(projectId)}/storybook`;
-}
-
 export function projectSettingsRoute(projectId: string): string {
 	return `${projectSegment(projectId)}/settings`;
 }

@@ -65,7 +65,6 @@ Current Route            Current Purpose                  Future Route          
   view=history           Revision history                 /project/[projectId]/screenplay/revisions   New child route      n/a
   view=statistics        Statistics panel                 /project/[projectId]/screenplay/stats    New child route         n/a
 (none)                   n/a                              /project/[projectId]/novel               Create from scratch     No
-(none)                   n/a                              /project/[projectId]/storybook           Create from scratch     No
 (none)                   n/a                              /project/[projectId]/settings            Create from scratch     No
 ```
 
@@ -107,7 +106,6 @@ Route                                    Data Loaded                        Layo
 /project/[projectId]/screenplay/revisions   Project plus snapshots          Project shell     Global, project, editor  no              snapshots repository  Load failure             No snapshots yet               screenplay only
 /project/[projectId]/screenplay/stats    Project plus statistics            Project shell     Global, project, editor  no              none, read only       Load failure             Nothing written yet            screenplay only
 /project/[projectId]/novel               does not exist yet                 Project shell     Global, project, editor  future          future                future                   future                         novel only
-/project/[projectId]/storybook           does not exist yet                 Project shell     Global, project, editor  future          future                future                   future                         storybook only
 /project/[projectId]/settings            Project metadata only              Project shell     Global plus project     none             Explicit save        Load failure             n/a                            all
 ```
 

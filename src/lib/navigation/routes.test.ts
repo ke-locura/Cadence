@@ -9,7 +9,6 @@ import {
 	projectSettingsRoute,
 	projectsRoute,
 	screenplayRoute,
-	storybookRoute,
 	workspaceRoute
 } from './routes';
 
@@ -24,21 +23,18 @@ describe('route helpers', () => {
 	it('carries a preselected writing type into the new project flow', () => {
 		expect(newProjectRoute('screenplay')).toBe('/projects/new?type=screenplay');
 		expect(newProjectRoute('novel')).toBe('/projects/new?type=novel');
-		expect(newProjectRoute('storybook')).toBe('/projects/new?type=storybook');
 	});
 
 	it('uses the singular project namespace', () => {
 		expect(projectOverviewRoute('abc123')).toBe('/project/abc123');
 		expect(screenplayRoute('abc123')).toBe('/project/abc123/screenplay');
 		expect(novelRoute('abc123')).toBe('/project/abc123/novel');
-		expect(storybookRoute('abc123')).toBe('/project/abc123/storybook');
 		expect(projectSettingsRoute('abc123')).toBe('/project/abc123/settings');
 	});
 
 	it('derives the workspace route from the project type', () => {
 		expect(workspaceRoute('abc', 'screenplay')).toBe('/project/abc/screenplay');
 		expect(workspaceRoute('abc', 'novel')).toBe('/project/abc/novel');
-		expect(workspaceRoute('abc', 'storybook')).toBe('/project/abc/storybook');
 	});
 
 	it('encodes ids so an unusual id cannot break out of its segment', () => {

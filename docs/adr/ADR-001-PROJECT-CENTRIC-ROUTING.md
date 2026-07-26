@@ -53,7 +53,6 @@ as canonical identity.
 /project/[projectId]/screenplay            screenplay workspace
 /project/[projectId]/screenplay/<section>  addressable screenplay sections
 /project/[projectId]/novel                 novel workspace, does not exist yet
-/project/[projectId]/storybook             storybook workspace, does not exist yet
 /project/[projectId]/settings              project settings
 ```
 
