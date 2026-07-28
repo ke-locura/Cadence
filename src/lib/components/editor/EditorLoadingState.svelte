@@ -1,5 +1,5 @@
 <script lang="ts">
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 	import { projectsRoute } from '$lib/navigation/routes';
 
 	interface Props {
@@ -12,7 +12,7 @@
 </script>
 
 <div class="loading" role="status" aria-live="polite">
-	<CadenceLogo />
+	<Wordmark size="lg" decorative />
 	<p class="loading__text">{message}</p>
 	{#if showBack}
 		<a class="loading__home" href={projectsRoute()}>Back to Projects</a>

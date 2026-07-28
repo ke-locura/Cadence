@@ -38,35 +38,26 @@ async function expectNoSeriousAccessibilityViolations(page: Page, selector: stri
 	).toEqual([]);
 }
 
-test('uses icon.png for the shared brand and favicon without the old signal mark', async ({
-	page
-}) => {
+test('brands every surface with the Geist wordmark and no raster mark', async ({ page }) => {
 	await page.goto('/projects');
 
-	const dashboardLogo = page.locator('.cadence-logo img').first();
-	await expect(dashboardLogo).toBeVisible();
-	const dashboardLogoUrl = await dashboardLogo.evaluate((image) => (image as HTMLImageElement).src);
-	const faviconUrl = await page
-		.locator('link[rel="icon"]')
-		.evaluate((link) => (link as HTMLLinkElement).href);
+	const wordmark = page.locator('.wordmark').first();
+	await expect(wordmark).toBeVisible();
+	await expect(wordmark).toHaveText('Cadence');
 
-	expect(new URL(dashboardLogoUrl).pathname).toBe(new URL(faviconUrl).pathname);
-	expect(
-		await dashboardLogo.evaluate((image) => ({
-			width: (image as HTMLImageElement).naturalWidth,
-			height: (image as HTMLImageElement).naturalHeight
-		}))
-	).toEqual({ width: 512, height: 512 });
-	await expect(
-		page.locator('.wordmark__mark, .brand-mark, .brand-mark__bar, [aria-label*="signal" i]')
-	).toHaveCount(0);
+	// The brand is type, not artwork: no image, icon, badge or emblem anywhere.
+	await expect(page.locator('.cadence-logo, .brand-mark, [aria-label*="signal" i]')).toHaveCount(0);
+	await expect(page.locator('header img, aside img, nav img')).toHaveCount(0);
+
+	// It is really Geist, not a fallback: a missing webfont silently lands on the
+	// system stack and still looks plausible in a screenshot.
+	expect(await wordmark.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Geist');
+	expect(await page.evaluate(() => document.fonts.check('620 18px "Geist Variable"'))).toBe(true);
 
 	await openSeededProject(page);
-	const workspaceLogo = page.locator('.wsnav .cadence-logo img');
-	await expect(workspaceLogo).toBeVisible();
-	expect(await workspaceLogo.evaluate((image) => (image as HTMLImageElement).src)).toBe(
-		dashboardLogoUrl
-	);
+	const workspaceWordmark = page.locator('.wsnav .wordmark');
+	await expect(workspaceWordmark).toBeVisible();
+	await expect(workspaceWordmark).toHaveText('Cadence');
 });
 
 test('keeps Scene Cards quiet by default and exposes scene actions from the keyboard', async ({

@@ -1,28 +1,61 @@
+/*
+ * Cadence motion system.
+ *
+ * Three ideas hold it together.
+ *
+ * 1. Durations come from a scale, so nothing is hand-tuned to a stray number.
+ * 2. Everything that enters uses `--motion-ease-enter`, a decelerating curve
+ *    that settles rather than stops. Everything that leaves accelerates away.
+ *    That asymmetry is what reads as "responsive" instead of "animated".
+ * 3. Only `transform`, `opacity` and `filter` are animated, so the compositor
+ *    handles it and typing never competes with a layout pass.
+ *
+ * Reduced motion collapses every duration and distance to nothing at the token
+ * level, so the interface stays correct without a single conditional.
+ */
+
 :root {
-	--motion-duration-instant: 100ms;
-	--motion-duration-fast: 160ms;
-	--motion-duration-standard: 200ms;
-	--motion-duration-panel: 220ms;
-	--motion-duration-route: 280ms;
-	--motion-duration-preview: 320ms;
-	--motion-duration-slow: 420ms;
-	--motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+	--motion-duration-instant: 90ms;
+	--motion-duration-fast: 150ms;
+	--motion-duration-standard: 220ms;
+	--motion-duration-panel: 280ms;
+	--motion-duration-route: 340ms;
+	--motion-duration-preview: 380ms;
+	--motion-duration-slow: 520ms;
+	--motion-duration-ambient: 24s;
+
+	/* Decelerate hard on entry: fast to 80%, then a long soft landing. */
 	--motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-	--motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+	--motion-ease-exit: cubic-bezier(0.55, 0, 0.85, 0.35);
+	--motion-ease-standard: cubic-bezier(0.32, 0.08, 0.24, 1);
 	--motion-ease-sharp: cubic-bezier(0.33, 1, 0.68, 1);
+	/* A single overshoot, for controls that should feel physical when pressed. */
+	--motion-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
 	--motion-distance-xs: 4px;
 	--motion-distance-sm: 8px;
 	--motion-distance-md: 16px;
+	--motion-distance-lg: 28px;
+
+	/* One step of stagger. Lists multiply this by their index. */
+	--motion-stagger: 45ms;
 }
+
+/* Route transitions */
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
 	animation-duration: var(--motion-duration-route);
 	animation-timing-function: var(--motion-ease-enter);
+	/* Both frames paint at once, so the outgoing page dissolves through the
+	   incoming one instead of the pair cross-fading against the background. */
+	mix-blend-mode: normal;
 }
 
 ::view-transition-old(root) {
 	animation-name: cadence-view-old;
+	animation-timing-function: var(--motion-ease-exit);
+	animation-duration: calc(var(--motion-duration-route) * 0.6);
 }
 
 ::view-transition-new(root) {
@@ -32,16 +65,16 @@
 @keyframes cadence-view-old {
 	to {
 		opacity: 0;
-		transform: translateY(-8px) scale(0.995);
-		filter: blur(3px);
+		transform: translateY(-6px) scale(0.994);
+		filter: blur(4px);
 	}
 }
 
 @keyframes cadence-view-new {
 	from {
 		opacity: 0;
-		transform: translateY(10px) scale(0.995);
-		filter: blur(2px);
+		transform: translateY(12px) scale(0.992);
+		filter: blur(3px);
 	}
 	to {
 		opacity: 1;
@@ -50,10 +83,65 @@
 	}
 }
 
-@keyframes cadence-page-next-enter {
+/*
+ * Shared elements. A card that carries `view-transition-name` on both the list
+ * and the destination morphs between them rather than fading out and in. The
+ * pair is given a slower, purely positional curve so the morph reads as one
+ * object travelling, not two objects swapping.
+ */
+::view-transition-group(*) {
+	animation-duration: var(--motion-duration-route);
+	animation-timing-function: var(--motion-ease-enter);
+}
+
+/* Entry keyframes, used by `.motion-*` helpers and component styles */
+
+@keyframes cadence-rise {
 	from {
 		opacity: 0;
-		transform: translateX(var(--motion-distance-md));
+		transform: translateY(var(--motion-distance-md));
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes cadence-rise-sm {
+	from {
+		opacity: 0;
+		transform: translateY(var(--motion-distance-sm));
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes cadence-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes cadence-scale-in {
+	from {
+		opacity: 0;
+		transform: translateY(var(--motion-distance-xs)) scale(0.97);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes cadence-slide-from-left {
+	from {
+		opacity: 0;
+		transform: translateX(calc(-1 * var(--motion-distance-lg)));
 	}
 	to {
 		opacity: 1;
@@ -61,10 +149,10 @@
 	}
 }
 
-@keyframes cadence-page-previous-enter {
+@keyframes cadence-slide-from-right {
 	from {
 		opacity: 0;
-		transform: translateX(calc(-1 * var(--motion-distance-md)));
+		transform: translateX(var(--motion-distance-lg));
 	}
 	to {
 		opacity: 1;
@@ -72,26 +160,78 @@
 	}
 }
 
-@keyframes cadence-page-next-exit {
-	from {
-		opacity: 1;
-		transform: translateX(0);
-	}
+@keyframes cadence-shimmer {
 	to {
-		opacity: 0;
-		transform: translateX(calc(-1 * var(--motion-distance-sm)));
+		background-position: -200% 0;
 	}
 }
 
-@keyframes cadence-page-previous-exit {
-	from {
-		opacity: 1;
-		transform: translateX(0);
+/* The ambient wash drifts slowly enough that it is felt rather than watched. */
+@keyframes cadence-drift {
+	0% {
+		transform: translate3d(0, 0, 0) scale(1);
 	}
-	to {
+	50% {
+		transform: translate3d(2%, -2.5%, 0) scale(1.06);
+	}
+	100% {
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+}
+
+@keyframes cadence-drift-alt {
+	0% {
+		transform: translate3d(0, 0, 0) scale(1.04);
+	}
+	50% {
+		transform: translate3d(-3%, 2%, 0) scale(1);
+	}
+	100% {
+		transform: translate3d(0, 0, 0) scale(1.04);
+	}
+}
+
+@keyframes cadence-pulse-ring {
+	0% {
+		opacity: 0.55;
+		transform: scale(0.92);
+	}
+	70% {
 		opacity: 0;
-		transform: translateX(var(--motion-distance-sm));
+		transform: scale(1.35);
 	}
+	100% {
+		opacity: 0;
+		transform: scale(1.35);
+	}
+}
+
+/* Utilities */
+
+/* Entry animations for content that is not route-level. `--motion-index` lets a
+   list stagger its children without a per-item class. */
+.motion-rise {
+	animation: cadence-rise var(--motion-duration-panel) var(--motion-ease-enter) backwards;
+	animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger));
+}
+
+.motion-rise-sm {
+	animation: cadence-rise-sm var(--motion-duration-standard) var(--motion-ease-enter) backwards;
+	animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger));
+}
+
+.motion-fade {
+	animation: cadence-fade var(--motion-duration-panel) var(--motion-ease-standard) backwards;
+	animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger));
+}
+
+/* Press feedback. Applied to any control that should feel like it takes weight. */
+.motion-press {
+	transition: transform var(--motion-duration-fast) var(--motion-ease-spring);
+}
+
+.motion-press:active:not(:disabled) {
+	transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -103,8 +243,18 @@
 		--motion-duration-route: 1ms;
 		--motion-duration-preview: 1ms;
 		--motion-duration-slow: 1ms;
+		--motion-stagger: 0ms;
 		--motion-distance-xs: 0px;
 		--motion-distance-sm: 0px;
 		--motion-distance-md: 0px;
+		--motion-distance-lg: 0px;
+	}
+
+	/* Ambient drift is the one thing that must stop outright rather than run at
+	   1ms, which would read as a flicker. */
+	.motion-ambient,
+	.motion-ambient::before,
+	.motion-ambient::after {
+		animation: none !important;
 	}
 }

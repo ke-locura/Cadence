@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { X } from '@lucide/svelte';
 	import WorkspaceHomeButton from '$lib/components/workspace/WorkspaceHomeButton.svelte';
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 
 	interface Props {
 		title: string;
@@ -97,7 +97,7 @@
 			<div class="dialog__heading">
 				<div class="dialog__title-row">
 					{#if !onhome}
-						<CadenceLogo size="compact" decorative />
+						<Wordmark size="sm" decorative />
 					{/if}
 					<h2 id={titleId} class="dialog__title">{title}</h2>
 				</div>

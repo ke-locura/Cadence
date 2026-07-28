@@ -14,9 +14,9 @@
 </script>
 
 <ul class="grid">
-	{#each projects as project (project.id)}
+	{#each projects as project, index (project.id)}
 		<li>
-			<ProjectCard {project} href={href(project)} actions={actions?.(project) ?? []} />
+			<ProjectCard {project} href={href(project)} actions={actions?.(project) ?? []} {index} />
 		</li>
 	{/each}
 </ul>
@@ -28,7 +28,7 @@
 		gap: var(--space-5);
 	}
 
-	@media (min-width: 640px) {
+	@media (min-width: 720px) {
 		.grid {
 			grid-template-columns: repeat(2, 1fr);
 		}

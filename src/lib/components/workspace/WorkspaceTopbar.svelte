@@ -106,13 +106,19 @@
 
 <style>
 	.wstop {
+		position: sticky;
+		top: 0;
+		z-index: 20;
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		min-height: 60px;
-		padding: var(--space-2) clamp(var(--space-3), 3vw, var(--space-6));
+		min-height: 68px;
+		padding: var(--space-3) clamp(var(--space-4), 3vw, var(--space-6));
 		border-bottom: 1px solid var(--color-border-subtle);
-		background: color-mix(in srgb, var(--color-surface-1) 94%, var(--color-background));
+		/* Translucent so the script scrolls under the chrome rather than being
+		   cut off by an opaque band. */
+		background: var(--glass-surface);
+		backdrop-filter: blur(var(--glass-blur));
 	}
 
 	.wstop__menu {
@@ -141,19 +147,25 @@
 	.wstop__title {
 		flex: 1;
 		min-width: 0;
-		height: 36px;
-		padding: 0 var(--space-2);
-		font-size: 1rem;
-		font-weight: 620;
-		letter-spacing: -0.035em;
+		height: 42px;
+		padding: 0 var(--space-3);
+		font-size: 1.0625rem;
+		font-weight: var(--weight-semibold);
+		letter-spacing: -0.04em;
 		color: var(--color-text-primary);
 		background: transparent;
 		border: 1px solid transparent;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-md);
+		transition:
+			background-color var(--motion-duration-fast) var(--motion-ease-standard),
+			border-color var(--motion-duration-fast) var(--motion-ease-standard);
 	}
 
+	/* The title is editable in place, so it has to look editable on approach
+	   without looking like a form field at rest. */
 	.wstop__title:hover {
-		border-color: var(--color-border-subtle);
+		border-color: var(--color-border-default);
+		background: var(--color-surface-2);
 	}
 
 	.wstop__title:focus-visible {
@@ -165,7 +177,11 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		font-size: 0.75rem;
+		padding: 5px var(--space-3);
+		border-radius: var(--radius-full);
+		background: var(--color-surface-2);
+		font-size: var(--text-xs);
+		font-weight: var(--weight-medium);
 		color: var(--color-text-muted);
 		white-space: nowrap;
 	}
@@ -180,20 +196,28 @@
 	.wstop__views {
 		display: inline-flex;
 		align-items: center;
-		padding: 2px;
+		padding: 4px;
 		border: 1px solid var(--color-border-subtle);
-		border-radius: 999px;
+		border-radius: var(--radius-full);
 		background: var(--color-surface-2);
 	}
 
 	.wstop__views button {
-		height: 28px;
-		padding: 0 var(--space-3);
-		border-radius: 999px;
-		font-size: 0.75rem;
-		font-weight: 600;
+		height: 34px;
+		padding: 0 var(--space-4);
+		border-radius: var(--radius-full);
+		font-size: var(--text-xs);
+		font-weight: var(--weight-semibold);
 		color: var(--color-text-secondary);
 		white-space: nowrap;
+		transition:
+			color var(--motion-duration-fast) var(--motion-ease-standard),
+			background-color var(--motion-duration-fast) var(--motion-ease-standard),
+			transform var(--motion-duration-fast) var(--motion-ease-spring);
+	}
+
+	.wstop__views button:active {
+		transform: scale(0.96);
 	}
 
 	.wstop__views button:hover,
@@ -204,8 +228,12 @@
 
 	.wstop__views button.is-active {
 		color: #fff;
-		background: var(--color-accent-action);
-		box-shadow: 0 3px 12px color-mix(in srgb, var(--color-accent) 22%, transparent);
+		background: linear-gradient(
+			180deg,
+			var(--color-accent-action-hover),
+			var(--color-accent-action)
+		);
+		box-shadow: var(--elevation-1), var(--sheen-strong);
 	}
 
 	.wstop__status[data-status='saved'] {

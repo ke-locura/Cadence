@@ -21,11 +21,21 @@
 		renameProject
 	} from '$lib/stores/project-store';
 	import { projectsRepo } from '$lib/db';
+	import AmbientField from '$lib/components/motion/AmbientField.svelte';
 	import {
+		filterCounts,
+		filterProjects,
 		recentProjects,
 		searchProjects,
 		sortByRecency,
-		PROJECT_TITLE_MAX_LENGTH_HINT
+		sortProjects,
+		PROJECT_FILTERS,
+		PROJECT_FILTER_LABELS,
+		PROJECT_SORTS,
+		PROJECT_SORT_LABELS,
+		PROJECT_TITLE_MAX_LENGTH_HINT,
+		type ProjectFilter,
+		type ProjectSort
 	} from '$lib/project/library';
 	import { PROJECT_TITLE_MAX_LENGTH, type Project } from '$lib/project/types';
 	import { logInternalError, storageFailureMessage } from '$lib/util/logging';
@@ -36,6 +46,8 @@
 	let loadError = $state('');
 	let projects = $state<Project[]>([]);
 	let search = $state('');
+	let sort = $state<ProjectSort>('recent');
+	let filter = $state<ProjectFilter>('all');
 	let showCreate = $state(false);
 	let actionError = $state('');
 
@@ -72,9 +84,21 @@
 	onMount(loadLibrary);
 
 	const query = $derived(search.trim());
-	const matches = $derived(searchProjects(projects, query));
+	const counts = $derived(filterCounts(projects));
+	// Search, then filter, then order: each stage narrows what the next one sees,
+	// so the counts on the chips always describe the whole library rather than
+	// whatever the current search happens to have left.
+	const matches = $derived(
+		sortProjects(filterProjects(searchProjects(projects, query), filter), sort)
+	);
 	const recent = $derived(recentProjects(projects));
 	const isSearching = $derived(query.length > 0);
+	const isNarrowed = $derived(isSearching || filter !== 'all');
+
+	function resetView(): void {
+		search = '';
+		filter = 'all';
+	}
 
 	function openRename(project: Project): void {
 		actionError = '';
@@ -252,6 +276,7 @@
 		/>
 
 		<main class="page">
+			<AmbientField />
 			<div class="page__layer">
 				<header class="page__header">
 					<div class="page__intro">
@@ -307,33 +332,54 @@
 						{projects.length}
 						{projects.length === 1 ? 'project' : 'projects'}
 					</p>
-					<div class="library-overview" aria-label="Library overview">
-						<div class="library-stat">
-							<span>Projects</span>
-							<strong>{projects.length}</strong>
-						</div>
-						<div class="library-stat">
-							<span>Pages written</span>
-							<strong>{projects.reduce((total, project) => total + project.pageCount, 0)}</strong>
-						</div>
-						<div class="library-stat">
-							<span>Latest edit</span>
-							<strong>{projects[0] ? 'Recently edited' : 'None yet'}</strong>
-						</div>
-					</div>
-
-					{#if !isSearching}
+					{#if !isNarrowed}
 						<RecentProjects projects={recent} href={(project) => projectOpenRoute(project.id)} />
 					{/if}
 
 					<section class="page__all" aria-labelledby="all-heading">
-						<h2 id="all-heading" class="page__section-heading">
-							{isSearching ? 'Search results' : 'All projects'}
-						</h2>
+						<div class="toolbar">
+							<h2 id="all-heading" class="toolbar__heading">
+								{isNarrowed ? 'Results' : 'All projects'}
+							</h2>
+
+							<div class="filters" role="group" aria-label="Filter by status">
+								{#each PROJECT_FILTERS as option (option)}
+									<button
+										type="button"
+										class="chip"
+										class:is-active={filter === option}
+										aria-pressed={filter === option}
+										onclick={() => (filter = option)}
+									>
+										{PROJECT_FILTER_LABELS[option]}
+										<span class="chip__count">{counts[option]}</span>
+									</button>
+								{/each}
+							</div>
+
+							<label class="sort">
+								<span class="sr-only">Sort projects</span>
+								<select bind:value={sort}>
+									{#each PROJECT_SORTS as option (option)}
+										<option value={option}>{PROJECT_SORT_LABELS[option]}</option>
+									{/each}
+								</select>
+							</label>
+						</div>
+
 						{#if matches.length === 0}
 							<div class="page__notice" role="status">
-								<span>No projects match “{query}”.</span>
-								<button type="button" onclick={() => (search = '')}>Clear search</button>
+								<span>
+									{#if isSearching}
+										No projects match “{query}”.
+									{:else}
+										Nothing here is {PROJECT_FILTER_LABELS[filter].toLowerCase()} yet.
+									{/if}
+								</span>
+								<!-- Names what it will actually undo, rather than a generic "Clear". -->
+								<button type="button" onclick={resetView}>
+									{isSearching ? 'Clear search' : 'Show all'}
+								</button>
 							</div>
 						{:else}
 							<ProjectGrid
@@ -434,6 +480,7 @@
 	.page {
 		position: relative;
 		isolation: isolate;
+		isolation: isolate;
 		flex: 1;
 		width: 100%;
 		max-width: 1320px;
@@ -479,39 +526,6 @@
 		margin-top: var(--space-2);
 		font-size: 0.9375rem;
 		color: var(--color-text-secondary);
-	}
-
-	.library-overview {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 1px;
-		overflow: hidden;
-		border: 1px solid var(--color-border-subtle);
-		border-radius: var(--radius-lg);
-		background: var(--color-border-subtle);
-	}
-
-	.library-stat {
-		display: flex;
-		min-width: 0;
-		flex-direction: column;
-		gap: 5px;
-		padding: var(--space-4) var(--space-5);
-		background: var(--color-surface-1);
-	}
-
-	.library-stat span {
-		font-size: 0.7rem;
-		color: var(--color-text-muted);
-	}
-
-	.library-stat strong {
-		overflow: hidden;
-		font-size: 1.1rem;
-		font-weight: 600;
-		letter-spacing: -0.035em;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
 	.page__summary {
@@ -560,15 +574,6 @@
 		animation: library-loading 1.2s linear infinite;
 	}
 
-	@media (max-width: 640px) {
-		.library-overview {
-			grid-template-columns: 1fr;
-		}
-		.library-stat {
-			padding-block: var(--space-3);
-		}
-	}
-
 	@keyframes library-loading {
 		to {
 			background-position: -200% 0;
@@ -581,12 +586,86 @@
 		gap: var(--space-4);
 	}
 
-	.page__section-heading {
-		font-size: 0.75rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+	}
+
+	.toolbar__heading {
+		margin-right: auto;
+		font-size: var(--text-lg);
+		letter-spacing: -0.035em;
+	}
+
+	.filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		padding: 4px;
+		border: 1px solid var(--color-border-subtle);
+		border-radius: var(--radius-full);
+		background: var(--color-surface-2);
+	}
+
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		height: 34px;
+		padding: 0 var(--space-4);
+		border-radius: var(--radius-full);
+		font-size: var(--text-xs);
+		font-weight: var(--weight-medium);
+		color: var(--color-text-secondary);
+		white-space: nowrap;
+		transition:
+			background-color var(--motion-duration-fast) var(--motion-ease-standard),
+			color var(--motion-duration-fast) var(--motion-ease-standard),
+			transform var(--motion-duration-fast) var(--motion-ease-spring);
+	}
+
+	.chip:hover {
+		color: var(--color-text-primary);
+		background: var(--color-surface-3);
+	}
+
+	.chip:active {
+		transform: scale(0.96);
+	}
+
+	.chip.is-active {
+		background: var(--color-surface-1);
+		color: var(--color-text-primary);
+		box-shadow: var(--elevation-1), var(--sheen);
+	}
+
+	.chip__count {
+		font-size: 0.625rem;
+		font-variant-numeric: tabular-nums;
 		color: var(--color-text-muted);
+	}
+
+	.chip.is-active .chip__count {
+		color: var(--color-accent-bright);
+	}
+
+	.sort select {
+		height: 40px;
+		padding: 0 var(--space-4);
+		border: 1px solid var(--color-border-default);
+		border-radius: var(--radius-md);
+		background: var(--color-surface-2);
+		color: var(--color-text-primary);
+		font-size: var(--text-xs);
+		font-weight: var(--weight-medium);
+		cursor: pointer;
+		transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
+	}
+
+	.sort select:hover {
+		border-color: var(--color-border-strong);
 	}
 
 	.prompt {

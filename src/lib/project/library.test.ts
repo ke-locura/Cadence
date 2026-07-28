@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+	PROJECT_FILTERS,
+	PROJECT_FILTER_LABELS,
+	PROJECT_SORTS,
+	PROJECT_SORT_LABELS,
 	RECENT_PROJECT_LIMIT,
+	filterCounts,
+	filterProjects,
+	sortProjects,
 	projectEditedLabel,
 	projectFormatLabel,
 	projectProgressLabel,
@@ -150,5 +157,90 @@ describe('card labels', () => {
 	it('says when a project was last edited', () => {
 		const now = Date.parse('2026-07-01T01:00:00.000Z');
 		expect(projectEditedLabel(newest, now)).toBe('1 hour ago');
+	});
+});
+
+describe('sortProjects', () => {
+	const alpha = project({
+		id: 'a',
+		title: 'Zulu',
+		pageCount: 12,
+		updatedAt: '2026-03-01T00:00:00.000Z'
+	});
+	const beta = project({
+		id: 'b',
+		title: 'alpha',
+		pageCount: 90,
+		updatedAt: '2026-01-01T00:00:00.000Z'
+	});
+	const gamma = project({
+		id: 'c',
+		title: 'Scene 10',
+		pageCount: 45,
+		updatedAt: '2026-06-01T00:00:00.000Z'
+	});
+	const delta = project({
+		id: 'd',
+		title: 'Scene 2',
+		pageCount: 45,
+		updatedAt: '2026-05-01T00:00:00.000Z'
+	});
+	const library = [alpha, beta, gamma, delta];
+
+	it('defaults to most recently edited', () => {
+		expect(sortProjects(library, 'recent').map((p) => p.id)).toEqual(['c', 'd', 'a', 'b']);
+	});
+
+	it('sorts by title without letting case decide the order', () => {
+		expect(sortProjects([alpha, beta], 'title').map((p) => p.id)).toEqual(['b', 'a']);
+	});
+
+	/** A plain code-point sort puts "Scene 10" before "Scene 2", which is wrong. */
+	it('sorts numbered titles the way a person counts', () => {
+		expect(sortProjects([gamma, delta], 'title').map((p) => p.title)).toEqual([
+			'Scene 2',
+			'Scene 10'
+		]);
+	});
+
+	it('sorts by length, breaking ties on recency', () => {
+		expect(sortProjects(library, 'longest').map((p) => p.id)).toEqual(['b', 'c', 'd', 'a']);
+	});
+
+	it('does not mutate the input', () => {
+		const input = [alpha, beta];
+		sortProjects(input, 'title');
+		expect(input.map((p) => p.id)).toEqual(['a', 'b']);
+	});
+});
+
+describe('filterProjects', () => {
+	const draft = project({ id: 'd', status: 'draft' });
+	const revising = project({ id: 'r', status: 'in-revision' });
+	const done = project({ id: 'c', status: 'complete' });
+	const library = [draft, revising, done];
+
+	it('passes everything through for "all"', () => {
+		expect(filterProjects(library, 'all')).toHaveLength(3);
+	});
+
+	it('keeps only the requested status', () => {
+		expect(filterProjects(library, 'in-revision').map((p) => p.id)).toEqual(['r']);
+		expect(filterProjects(library, 'complete').map((p) => p.id)).toEqual(['c']);
+	});
+
+	it('returns nothing when no project has that status', () => {
+		expect(filterProjects([draft], 'complete')).toEqual([]);
+	});
+
+	it('counts every filter, including the ones that would be empty', () => {
+		const counts = filterCounts(library);
+		expect(counts).toEqual({ all: 3, draft: 1, 'in-revision': 1, complete: 1 });
+		expect(filterCounts([])).toEqual({ all: 0, draft: 0, 'in-revision': 0, complete: 0 });
+	});
+
+	it('labels every filter and sort it can offer', () => {
+		for (const filter of PROJECT_FILTERS) expect(PROJECT_FILTER_LABELS[filter]).toBeTruthy();
+		for (const sort of PROJECT_SORTS) expect(PROJECT_SORT_LABELS[sort]).toBeTruthy();
 	});
 });

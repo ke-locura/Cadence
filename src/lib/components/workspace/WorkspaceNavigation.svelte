@@ -7,9 +7,10 @@
 		StickyNote,
 		History,
 		BarChart3,
+		Timer,
 		Settings
 	} from '@lucide/svelte';
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 	import WorkspaceHomeButton from './WorkspaceHomeButton.svelte';
 	import type { WorkspaceState, WorkspaceView } from '$lib/stores/workspace-store.svelte';
 
@@ -34,7 +35,8 @@
 		{ view: 'locations', label: 'Locations', icon: MapPin },
 		{ view: 'notes', label: 'Notes', icon: StickyNote },
 		{ view: 'history', label: 'History', icon: History },
-		{ view: 'statistics', label: 'Statistics', icon: BarChart3 }
+		{ view: 'statistics', label: 'Statistics', icon: BarChart3 },
+		{ view: 'runtime', label: 'Runtime', icon: Timer }
 	];
 
 	function select(view: WorkspaceView): void {
@@ -50,8 +52,7 @@
 
 <div class="wsnav">
 	<div class="wsnav__brand">
-		<CadenceLogo size="compact" decorative />
-		<span class="wordmark__text">Cadence</span>
+		<Wordmark size="md" decorative />
 	</div>
 	{#if onhome}
 		<div class="wsnav__home">
@@ -107,13 +108,6 @@
 
 	.wsnav__home {
 		margin: calc(-1 * var(--space-3)) var(--space-2) var(--space-4);
-	}
-
-	.wordmark__text {
-		font-weight: 600;
-		font-size: 1rem;
-		letter-spacing: -0.03em;
-		color: var(--color-text-primary);
 	}
 
 	.wsnav__nav {

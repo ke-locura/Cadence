@@ -1,76 +1,149 @@
+/*
+ * Cadence design tokens.
+ *
+ * Two deliberate themes, not one theme with an inverted palette. Dark is a dim
+ * studio: deep charcoal with a violet cast, layered surfaces that lighten as
+ * they come forward, and accent used sparingly so it still means something.
+ * Light is writing paper: warm off-white, never pure white, charcoal ink, and
+ * shadows that fall warm rather than grey.
+ */
+
 :root {
 	color-scheme: dark;
 
 	--font-sans:
-		'Geist', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-		sans-serif;
+		'Geist Variable', 'Geist', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+		'Segoe UI', sans-serif;
+	--font-mono:
+		'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
 
-	--font-mono: 'Geist Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+	/* Surfaces climb toward the viewer. Background is never pure black: it
+	   crushes shadow detail and makes every border read as a seam. */
+	--color-background: #0a0910;
+	--color-surface-1: #100e17;
+	--color-surface-2: #17141f;
+	--color-surface-3: #1f1b2b;
+	--color-surface-4: #282236;
 
-	--color-background: #0b0a0e;
-	--color-surface-1: #121117;
-	--color-surface-2: #191720;
-	--color-surface-3: #24202f;
+	/* Borders carry a trace of the accent hue so panels feel part of one object. */
+	--color-border-subtle: #221e2e;
+	--color-border-default: #322b42;
+	--color-border-strong: #4a4060;
 
-	--color-border-subtle: #2a2633;
-	--color-border-default: #3a3348;
-	--color-border-strong: #554b68;
+	--color-accent-muted: #7c66a6;
+	--color-accent: #a586f0;
+	--color-accent-bright: #c8b2ff;
+	--color-accent-action: #7c56c4;
+	--color-accent-action-hover: #8f68d8;
+	/* Indigo is the secondary light source, used in gradients and glows only. */
+	--color-indigo: #6a72d8;
+	--color-indigo-soft: #8b90e8;
 
-	--color-accent-muted: #77629e;
-	--color-accent: #a585ef;
-	--color-accent-bright: #c4adff;
-	--color-accent-action: #805ac3;
-	--color-accent-action-hover: #956ed9;
+	--color-text-primary: #f4f1f9;
+	--color-text-secondary: #aea6bd;
+	--color-text-muted: #7c7389;
+	--color-text-inverse: #14111c;
 
-	--color-text-primary: #f5f1f8;
-	--color-text-secondary: #b4adbd;
-	--color-text-muted: #82798d;
+	--color-success: #63bd8c;
+	--color-warning: #d8ab5c;
+	--color-danger: #e07686;
 
-	--color-success: #65b88a;
-	--color-warning: #d3a95d;
-	--color-danger: #d96f7c;
+	/* Ambient wash behind pages: two soft lights, never a hard gradient. */
+	--wash-primary: color-mix(in srgb, var(--color-accent) 20%, transparent);
+	--wash-secondary: color-mix(in srgb, var(--color-indigo) 15%, transparent);
 
-	--radius-sm: 6px;
-	--radius-md: 10px;
-	--radius-lg: 14px;
-	--radius-xl: 20px;
+	/* Glass is translucent in dark, where there is depth worth revealing. */
+	--glass-surface: color-mix(in srgb, var(--color-surface-1) 72%, transparent);
+	--glass-blur: 20px;
+
+	/* A one-pixel top highlight, as if lit from above. Cheap, and it is most of
+	   what makes a flat rectangle read as a physical object. */
+	--sheen: inset 0 1px 0 rgb(255 255 255 / 6%);
+	--sheen-strong: inset 0 1px 0 rgb(255 255 255 / 10%);
+
+	--radius-xs: 4px;
+	--radius-sm: 8px;
+	--radius-md: 12px;
+	--radius-lg: 16px;
+	--radius-xl: 22px;
+	--radius-2xl: 28px;
+	--radius-full: 999px;
 
 	--space-1: 4px;
 	--space-2: 8px;
 	--space-3: 12px;
 	--space-4: 16px;
+	--space-5: 20px;
 	--space-6: 24px;
 	--space-8: 32px;
 	--space-10: 40px;
 	--space-12: 48px;
 	--space-16: 64px;
+	--space-20: 80px;
+	--space-24: 96px;
 
-	--shadow-panel: 0 20px 55px rgb(0 0 0 / 34%);
-	--shadow-card: 0 14px 32px rgb(0 0 0 / 18%);
-	--shadow-focus: 0 0 0 3px rgb(165 133 239 / 24%);
+	/* Elevation is one ramp, not three unrelated shadows. Each step adds a wider,
+	   softer pool plus a tighter contact shadow. */
+	--elevation-1: 0 1px 2px rgb(0 0 0 / 28%);
+	--elevation-2: 0 2px 4px rgb(0 0 0 / 26%), 0 6px 14px rgb(0 0 0 / 22%);
+	--elevation-3: 0 4px 8px rgb(0 0 0 / 28%), 0 14px 32px rgb(0 0 0 / 30%);
+	--elevation-4: 0 8px 16px rgb(0 0 0 / 30%), 0 28px 64px rgb(0 0 0 / 38%);
+
+	--shadow-card: var(--elevation-2);
+	--shadow-panel: var(--elevation-4);
+	--shadow-focus: 0 0 0 3px color-mix(in srgb, var(--color-accent) 32%, transparent);
+	--glow-accent: 0 0 24px color-mix(in srgb, var(--color-accent) 30%, transparent);
+	--glow-accent-strong: 0 0 40px color-mix(in srgb, var(--color-accent) 42%, transparent);
 }
 
 [data-theme='light'] {
 	color-scheme: light;
-	--color-background: #f6f1e9;
-	--color-surface-1: #fffdf9;
-	--color-surface-2: #f0ebe3;
-	--color-surface-3: #e8dfd4;
-	--color-border-subtle: #e5ddd3;
-	--color-border-default: #d4c9bc;
-	--color-border-strong: #b7a99a;
-	--color-accent-muted: #8069a6;
-	--color-accent: #7656ae;
-	--color-accent-bright: #5d408e;
-	--color-accent-action: #6d4aa8;
-	--color-accent-action-hover: #5b3c92;
-	--color-text-primary: #29252e;
-	--color-text-secondary: #625a66;
-	--color-text-muted: #8b7e8a;
-	--color-success: #367957;
-	--color-warning: #966d2e;
-	--color-danger: #a84452;
-	--shadow-panel: 0 20px 55px rgb(74 55 39 / 14%);
-	--shadow-card: 0 14px 32px rgb(74 55 39 / 10%);
-	--shadow-focus: 0 0 0 3px rgb(118 86 174 / 20%);
+
+	/* Paper, not screen. Off-white so text has something to sit on. */
+	--color-background: #f7f4ef;
+	--color-surface-1: #fdfcfa;
+	--color-surface-2: #f2eee7;
+	--color-surface-3: #eae4da;
+	--color-surface-4: #e0d8cb;
+
+	--color-border-subtle: #e6e0d6;
+	--color-border-default: #d5cdc0;
+	--color-border-strong: #b4a898;
+
+	--color-accent-muted: #7d68a4;
+	--color-accent: #6d4fa8;
+	--color-accent-bright: #55378c;
+	--color-accent-action: #6a49a6;
+	--color-accent-action-hover: #583a8e;
+	--color-indigo: #4a55b8;
+	--color-indigo-soft: #6570c9;
+
+	--color-text-primary: #241f2b;
+	--color-text-secondary: #5b5364;
+	--color-text-muted: #857b8c;
+	--color-text-inverse: #fdfcfa;
+
+	--color-success: #2f7050;
+	--color-warning: #8a6227;
+	--color-danger: #a03c4c;
+
+	--wash-primary: color-mix(in srgb, var(--color-accent) 12%, transparent);
+	--wash-secondary: color-mix(in srgb, var(--color-indigo) 9%, transparent);
+
+	--glass-surface: color-mix(in srgb, var(--color-surface-1) 84%, transparent);
+
+	/* On paper the highlight reads as the sheet itself, not reflected light. */
+	--sheen: inset 0 1px 0 rgb(255 255 255 / 70%);
+	--sheen-strong: inset 0 1px 0 rgb(255 255 255 / 90%);
+
+	/* Warm shadows. Neutral grey on cream is exactly what makes a light theme
+	   look like a generic admin template. */
+	--elevation-1: 0 1px 2px rgb(86 66 44 / 8%);
+	--elevation-2: 0 2px 4px rgb(86 66 44 / 7%), 0 6px 14px rgb(86 66 44 / 8%);
+	--elevation-3: 0 4px 8px rgb(86 66 44 / 8%), 0 14px 32px rgb(86 66 44 / 10%);
+	--elevation-4: 0 8px 16px rgb(86 66 44 / 9%), 0 28px 64px rgb(86 66 44 / 14%);
+
+	--shadow-focus: 0 0 0 3px color-mix(in srgb, var(--color-accent) 26%, transparent);
+	--glow-accent: 0 0 24px color-mix(in srgb, var(--color-accent) 16%, transparent);
+	--glow-accent-strong: 0 0 40px color-mix(in srgb, var(--color-accent) 24%, transparent);
 }

@@ -9,7 +9,7 @@
 	import { workspacesRepo } from '$lib/db';
 	import { clampWorkspaceRecord, createDefaultWorkspaceRecord } from '$lib/workspace/schema';
 	import WorkspaceShell from '$lib/components/workspace/WorkspaceShell.svelte';
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 	import EditorLoadingState from '$lib/components/editor/EditorLoadingState.svelte';
 	import CreateProjectDialog from '$lib/components/project/CreateProjectDialog.svelte';
 	import type { Project } from '$lib/project/types';
@@ -80,7 +80,7 @@
 	{/key}
 {:else if status === 'error'}
 	<div class="editor-error">
-		<CadenceLogo />
+		<Wordmark size="lg" decorative />
 		<h1 class="editor-error__title">Can't open this project</h1>
 		<p class="editor-error__message">{errorMessage}</p>
 		<div class="editor-error__actions">

@@ -3,7 +3,7 @@
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Input from '$lib/components/ui/Input.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 	import ThemeToggle from '$lib/components/ui/ThemeToggle.svelte';
 	import { homeRoute } from '$lib/navigation/routes';
 
@@ -32,7 +32,7 @@
 			</IconButton>
 		</span>
 		<a class="topbar__logo" href={homeRoute()} aria-label="Cadence home">
-			<CadenceLogo size="compact" decorative />
+			<Wordmark size="sm" decorative />
 		</a>
 		<h1 class="topbar__title">{title}</h1>
 	</div>

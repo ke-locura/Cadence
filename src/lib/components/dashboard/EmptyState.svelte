@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 
 	interface Props {
 		title: string;
@@ -13,7 +13,7 @@
 </script>
 
 <div class="empty">
-	<CadenceLogo />
+	<Wordmark size="lg" decorative />
 	<h3 class="empty__title">{title}</h3>
 	<p class="empty__copy">{copy}</p>
 	{#if action}

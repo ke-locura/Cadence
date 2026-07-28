@@ -1,10 +1,12 @@
 import {
+	PROJECT_STATUSES,
 	PROJECT_TITLE_MAX_LENGTH,
 	PROJECT_TYPE_META,
 	formatCardLabel,
 	relativeTime,
 	runtimeLabel,
-	type Project
+	type Project,
+	type ProjectStatus
 } from './types';
 
 /**
@@ -26,6 +28,60 @@ export function sortByRecency(projects: readonly Project[]): Project[] {
 function editedAt(project: Project): number {
 	const parsed = Date.parse(project.updatedAt);
 	return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
+}
+
+/* Sorting and filtering */
+
+export const PROJECT_SORTS = ['recent', 'title', 'longest'] as const;
+export type ProjectSort = (typeof PROJECT_SORTS)[number];
+
+export const PROJECT_SORT_LABELS: Record<ProjectSort, string> = {
+	recent: 'Last edited',
+	title: 'Title',
+	longest: 'Longest'
+};
+
+/** `all` is not a status; it is the absence of a status filter. */
+export type ProjectFilter = 'all' | ProjectStatus;
+
+export const PROJECT_FILTERS: readonly ProjectFilter[] = ['all', ...PROJECT_STATUSES];
+
+export const PROJECT_FILTER_LABELS: Record<ProjectFilter, string> = {
+	all: 'All',
+	draft: 'Draft',
+	'in-revision': 'In revision',
+	complete: 'Complete'
+};
+
+/**
+ * Order the library. Title sort is locale-aware and numeric so "Scene 2" comes
+ * before "Scene 10", which a plain code-point comparison gets backwards.
+ */
+export function sortProjects(projects: readonly Project[], sort: ProjectSort): Project[] {
+	switch (sort) {
+		case 'title':
+			return [...projects].sort((a, b) =>
+				a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })
+			);
+		case 'longest':
+			return [...projects].sort((a, b) => b.pageCount - a.pageCount || editedAt(b) - editedAt(a));
+		case 'recent':
+		default:
+			return sortByRecency(projects);
+	}
+}
+
+export function filterProjects(projects: readonly Project[], filter: ProjectFilter): Project[] {
+	return filter === 'all' ? [...projects] : projects.filter((project) => project.status === filter);
+}
+
+/** How many projects each filter would show, for the counts on the filter chips. */
+export function filterCounts(projects: readonly Project[]): Record<ProjectFilter, number> {
+	const counts = { all: projects.length } as Record<ProjectFilter, number>;
+	for (const status of PROJECT_STATUSES) {
+		counts[status] = projects.filter((project) => project.status === status).length;
+	}
+	return counts;
 }
 
 /**

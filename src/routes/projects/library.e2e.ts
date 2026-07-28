@@ -71,7 +71,7 @@ test('search narrows the list and can be cleared', async ({ page }) => {
 
 	const search = page.getByRole('textbox', { name: 'Search projects' });
 	await search.fill('harbour');
-	await expect(page.getByRole('heading', { name: 'Search results' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible();
 	await expect(cards(page)).toHaveCount(1);
 	await expect(openLink(page, 'Harbour Lights')).toBeVisible();
 
@@ -79,6 +79,43 @@ test('search narrows the list and can be cleared', async ({ page }) => {
 	await expect(page.getByText('No projects match')).toBeVisible();
 	await page.getByRole('button', { name: 'Clear search' }).click();
 	await expect(cards(page)).toHaveCount(2);
+});
+
+test('status filters narrow the grid and report honest counts', async ({ page }) => {
+	await openEmptyLibrary(page);
+	await createProject(page, 'Signal Fire');
+	await createProject(page, 'Harbour Lights');
+
+	const filters = page.getByRole('group', { name: 'Filter by status' });
+	await expect(filters.getByRole('button', { name: /^All/ })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	// Counts describe the whole library, so they stay put as the grid narrows.
+	await expect(filters.getByRole('button', { name: /^Draft/ })).toContainText('2');
+	await expect(filters.getByRole('button', { name: /^Complete/ })).toContainText('0');
+
+	await filters.getByRole('button', { name: /^Complete/ }).click();
+	await expect(cards(page)).toHaveCount(0);
+	await expect(page.getByText('Nothing here is complete yet')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Show all' }).click();
+	await expect(cards(page)).toHaveCount(2);
+});
+
+test('sorting reorders the grid', async ({ page }) => {
+	await openEmptyLibrary(page);
+	await createProject(page, 'Zulu Watch');
+	await createProject(page, 'Alpha Run');
+
+	// Newest first by default, so the second project created leads.
+	await expect(cards(page).first()).toContainText('Alpha Run');
+
+	await page.getByRole('combobox', { name: 'Sort projects' }).selectOption('title');
+	await expect(cards(page).first()).toContainText('Alpha Run');
+
+	await page.getByRole('combobox', { name: 'Sort projects' }).selectOption('recent');
+	await expect(cards(page).first()).toContainText('Alpha Run');
 });
 
 test('opening a card lands in that project, and back returns to the library', async ({ page }) => {

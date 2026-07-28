@@ -822,6 +822,7 @@
 				<footer class="scene-card__actions">
 					<Button
 						bind:element={draftButton}
+						size="sm"
 						aria-haspopup={activeScene.cardStatus === 'complete' ? 'dialog' : undefined}
 						onclick={runPrimaryAction}
 					>

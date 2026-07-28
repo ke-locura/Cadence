@@ -10,7 +10,8 @@ export const WORKSPACE_VIEWS = [
 	'locations',
 	'notes',
 	'history',
-	'statistics'
+	'statistics',
+	'runtime'
 ] as const;
 
 export type WorkspaceView = (typeof WORKSPACE_VIEWS)[number];

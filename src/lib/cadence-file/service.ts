@@ -175,6 +175,22 @@ function commentsForArchive(
 	});
 }
 
+type ArchiveInspector = CadenceWorkspace['activeInspector'];
+
+/** Maps a workspace view onto the archive's fixed inspector vocabulary. */
+function archiveInspectorFor(view: WorkspaceRecord['activeView']): ArchiveInspector {
+	switch (view) {
+		// Neither has an archive equivalent. Script has no inspector at all, and
+		// Runtime is a read-only report, so it travels as its nearest sibling.
+		case 'script':
+			return 'outline';
+		case 'runtime':
+			return 'statistics';
+		default:
+			return view;
+	}
+}
+
 export function workspaceRecordToCadence(record: WorkspaceRecord): CadenceWorkspace {
 	return {
 		schemaVersion: 1,
@@ -186,7 +202,14 @@ export function workspaceRecordToCadence(record: WorkspaceRecord): CadenceWorksp
 			: null,
 		zoom: record.zoom,
 		inspectorOpen: record.inspectorOpen,
-		activeInspector: record.activeView === 'script' ? 'outline' : record.activeView,
+		/**
+		 * The archive's inspector enum is part of the published `.cadence` format,
+		 * so it is not widened whenever a new panel is added: an archive carrying
+		 * an unknown value would fail to open in any earlier build. Views without
+		 * an archive equivalent fall back to their nearest sibling. Only a
+		 * transient UI position is lost, and the project itself round-trips whole.
+		 */
+		activeInspector: archiveInspectorFor(record.activeView),
 		sidebarCollapsed: false,
 		cardSegments: Object.entries(record.cardSegments).map(([sceneId, breakBeforeElementIds]) => ({
 			sceneId,

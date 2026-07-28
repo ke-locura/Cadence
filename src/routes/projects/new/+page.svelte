@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 	import CreateProjectDialog from '$lib/components/project/CreateProjectDialog.svelte';
 	import { projectOpenRoute, projectsRoute } from '$lib/navigation/routes';
 	import type { Project } from '$lib/project/types';
@@ -22,7 +22,7 @@
 
 <main class="create-page">
 	<header class="create-page__hero">
-		<CadenceLogo />
+		<Wordmark size="lg" decorative />
 		<h1>New screenplay</h1>
 		<p>Name your screenplay and choose a writing view.</p>
 	</header>

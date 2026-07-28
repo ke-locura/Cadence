@@ -22,7 +22,9 @@
 					<a class="recent__row" href={href(project)}>
 						<span class="recent__main">
 							<span class="recent__title">{project.title}</span>
-							<span class="recent__sub">{projectFormatLabel(project)}</span>
+							{#if projectFormatLabel(project) !== projectTypeLabel(project)}
+								<span class="recent__sub">{projectFormatLabel(project)}</span>
+							{/if}
 						</span>
 						<span class="recent__badges">
 							<Badge variant="purple">{projectTypeLabel(project)}</Badge>

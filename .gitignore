@@ -29,3 +29,6 @@ output/pdf
 output/screenplay
 
 debug.log
+
+# Local design-review screenshots
+shots

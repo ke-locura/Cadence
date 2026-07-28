@@ -7,6 +7,7 @@
 	import NotesInspector from './NotesInspector.svelte';
 	import HistoryPanel from './HistoryPanel.svelte';
 	import StatisticsPanel from './StatisticsPanel.svelte';
+	import RuntimePanel from './RuntimePanel.svelte';
 	import type { EditorSession } from '$lib/stores/editor-store.svelte';
 	import type { WorkspaceState, WorkspaceView } from '$lib/stores/workspace-store.svelte';
 
@@ -23,7 +24,8 @@
 		locations: 'Locations',
 		notes: 'Notes & Comments',
 		history: 'History',
-		statistics: 'Statistics'
+		statistics: 'Statistics',
+		runtime: 'Runtime'
 	};
 
 	const title = $derived(
@@ -59,6 +61,8 @@
 			<HistoryPanel {session} />
 		{:else if workspace.activeView === 'statistics'}
 			<StatisticsPanel {session} />
+		{:else if workspace.activeView === 'runtime'}
+			<RuntimePanel document={session.document} pageCount={session.statistics.pages} />
 		{:else}
 			<OutlinePanel {session} {workspace} />
 		{/if}

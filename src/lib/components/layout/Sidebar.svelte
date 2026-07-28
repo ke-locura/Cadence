@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import ThemeToggle from '$lib/components/ui/ThemeToggle.svelte';
 	import { activeGlobalNav, globalNav, homeRoute } from '$lib/navigation/routes';
@@ -19,11 +19,8 @@
 
 <div class="sidebar">
 	<a class="sidebar__brand" href={homeRoute()} aria-label="Cadence home">
-		<CadenceLogo size="compact" decorative />
-		<span class="brand-copy">
-			<strong>Cadence</strong>
-			<small>Writing desk</small>
-		</span>
+		<Wordmark size="lg" decorative />
+		<small class="sidebar__tagline">Writing desk</small>
 	</a>
 
 	<nav class="sidebar__nav" aria-label="Primary">
@@ -46,7 +43,7 @@
 	</nav>
 
 	<div class="sidebar__footer">
-		<span class="sidebar__mode">Local-first - always yours</span>
+		<span class="sidebar__mode">Local-first. Always yours.</span>
 		<ThemeToggle />
 	</div>
 </div>
@@ -62,28 +59,17 @@
 
 	.sidebar__brand {
 		display: flex;
-		align-items: center;
-		gap: var(--space-3);
+		flex-direction: column;
+		gap: 3px;
 		padding: 0 var(--space-2);
 		margin-bottom: var(--space-10);
 		color: inherit;
 	}
 
-	.brand-copy {
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-	}
-
-	.brand-copy strong {
-		font-size: 1.05rem;
-		font-weight: 650;
-		letter-spacing: -0.035em;
-	}
-
-	.brand-copy small {
-		font-size: 0.65rem;
-		letter-spacing: 0.02em;
+	.sidebar__tagline {
+		font-size: 0.6875rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
 		color: var(--color-text-muted);
 	}
 
