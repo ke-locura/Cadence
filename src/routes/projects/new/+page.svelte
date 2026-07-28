@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { projectOpenRoute, projectsRoute } from '$lib/navigation/routes';
 	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
 	import CreateProjectDialog from '$lib/components/project/CreateProjectDialog.svelte';
+	import { projectOpenRoute, projectsRoute } from '$lib/navigation/routes';
 	import type { Project } from '$lib/project/types';
 	import { runViewTransition } from '$lib/util/view-transitions';
 
@@ -17,59 +17,42 @@
 
 <svelte:head>
 	<title>New Screenplay · Cadence</title>
-	<meta name="description" content="Start a new Cadence screenplay." />
+	<meta name="description" content="Start a new local-first Cadence screenplay." />
 </svelte:head>
 
-<main class="home">
-	<div class="home__composition">
-		<header class="home__hero">
-			<CadenceLogo />
-			<h1 class="home__title">New screenplay</h1>
-			<p class="home__subtitle">Name your screenplay and choose a writing view.</p>
-		</header>
-	</div>
+<main class="create-page">
+	<header class="create-page__hero">
+		<CadenceLogo />
+		<h1>New screenplay</h1>
+		<p>Name your screenplay and choose a writing view.</p>
+	</header>
 </main>
 
 <CreateProjectDialog onclose={onClose} oncreate={onProjectCreated} />
 
 <style>
-	.home {
+	.create-page {
 		min-height: 100dvh;
-		display: flex;
-		flex-direction: column;
-		background: var(--color-background);
-		padding: var(--space-4) var(--space-8) var(--space-8);
+		display: grid;
+		place-items: center;
+		padding: var(--space-8);
 	}
 
-	.home__composition {
-		flex: 1;
+	.create-page__hero {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		justify-content: center;
-		gap: clamp(var(--space-8), 5vh, var(--space-12));
-		max-width: 1240px;
-		width: 100%;
-		margin: 0 auto;
-		padding-bottom: var(--space-8);
-	}
-
-	.home__hero {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		text-align: center;
 		gap: var(--space-3);
+		text-align: center;
 	}
 
-	.home__title {
+	.create-page__hero h1 {
 		font-size: clamp(1.75rem, 3vw, 2.5rem);
 		font-weight: 600;
 		letter-spacing: -0.03em;
 	}
 
-	.home__subtitle {
-		font-size: 1rem;
+	.create-page__hero p {
 		color: var(--color-text-secondary);
 	}
 </style>

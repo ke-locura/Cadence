@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onNavigate } from '$app/navigation';
 	import './layout.css';
 	import icon from '$lib/assets/icon.png';
 	import '$lib/styles/globals.css';
@@ -9,6 +10,32 @@
 	import '$lib/styles/screenplay.css';
 
 	let { children } = $props();
+
+	onNavigate((navigation) => {
+		if (
+			typeof document === 'undefined' ||
+			!document.startViewTransition ||
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches
+		) {
+			return;
+		}
+
+		return new Promise<void>((resolve) => {
+			try {
+				const transition = document.startViewTransition!(async () => {
+					resolve();
+					try {
+						await navigation.complete;
+					} catch {
+						// A second navigation can intentionally replace an in-flight transition.
+					}
+				});
+				void transition.finished.catch(() => {});
+			} catch {
+				resolve();
+			}
+		});
+	});
 </script>
 
 <svelte:head>

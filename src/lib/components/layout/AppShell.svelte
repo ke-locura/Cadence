@@ -103,6 +103,7 @@
 		display: grid;
 		grid-template-columns: 1fr;
 		min-height: 100vh;
+		background: var(--color-background);
 	}
 
 	.shell__sidebar {
@@ -117,7 +118,7 @@
 
 	@media (min-width: 1024px) {
 		.shell {
-			grid-template-columns: 248px 1fr;
+			grid-template-columns: 232px 1fr;
 		}
 
 		.shell__sidebar {
@@ -149,6 +150,7 @@
 		height: 100%;
 		border-right: 1px solid var(--color-border-default);
 		box-shadow: var(--shadow-panel);
+		background: var(--color-surface-1);
 		animation: cadence-navigation-enter var(--motion-duration-panel) var(--motion-ease-enter);
 	}
 

@@ -72,7 +72,8 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: var(--space-3);
-		padding: var(--space-4);
+		min-height: 198px;
+		padding: var(--space-5);
 	}
 
 	.pcard__head {
@@ -88,9 +89,9 @@
 	}
 
 	.pcard__title {
-		font-size: 1rem;
-		font-weight: 600;
-		letter-spacing: -0.02em;
+		font-size: 1.08rem;
+		font-weight: 620;
+		letter-spacing: -0.035em;
 		min-width: 0;
 	}
 
@@ -112,14 +113,16 @@
 
 	.pcard__format {
 		margin-top: 2px;
-		font-size: 0.8125rem;
+		font-size: 0.76rem;
+		letter-spacing: 0.02em;
 		color: var(--color-text-muted);
 	}
 
 	.pcard__meta {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-4);
+		gap: var(--space-6);
+		margin-top: auto;
 	}
 
 	.pcard__meta-item {
@@ -129,7 +132,7 @@
 	}
 
 	.pcard__meta-item dt {
-		font-size: 0.6875rem;
+		font-size: 0.64rem;
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 		color: var(--color-text-muted);
@@ -138,7 +141,7 @@
 	.pcard__meta-item dd {
 		margin: 0;
 		font-size: 0.8125rem;
-		font-weight: 500;
+		font-weight: 600;
 		color: var(--color-text-primary);
 	}
 

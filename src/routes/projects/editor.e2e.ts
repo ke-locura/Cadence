@@ -13,7 +13,11 @@ async function expectNoSeriousAccessibilityViolations(page: Page, selector: stri
 	expect(
 		results.violations
 			.filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
-			.map((violation) => ({ id: violation.id, impact: violation.impact }))
+			.map((violation) => ({
+				id: violation.id,
+				impact: violation.impact,
+				nodes: violation.nodes.map((node) => node.target)
+			}))
 	).toEqual([]);
 }
 
@@ -61,11 +65,16 @@ test('opens a project and lets the writer type a scene', async ({ page }) => {
 test('completes the Midnight Run writer journey through persistence and PDF', async ({ page }) => {
 	test.setTimeout(90_000);
 	const browserErrors: string[] = [];
+	const expectedTransitionChurn = /Transition was skipped|navigation aborted/iu;
 	const hydrationWarnings: string[] = [];
 	const failedRequests: string[] = [];
-	page.on('pageerror', (error) => browserErrors.push(error.message));
+	page.on('pageerror', (error) => {
+		if (!expectedTransitionChurn.test(error.message)) browserErrors.push(error.message);
+	});
 	page.on('console', (message) => {
-		if (message.type() === 'error') browserErrors.push(message.text());
+		if (message.type() === 'error' && !expectedTransitionChurn.test(message.text())) {
+			browserErrors.push(message.text());
+		}
 		if (message.type() === 'warning' && /hydration/iu.test(message.text())) {
 			hydrationWarnings.push(message.text());
 		}
@@ -245,10 +254,15 @@ test('keeps Scene Cards as manual outlines through drafting, recovery, and scree
 	const takeaway = 'Maya hides her fear from everyone watching.';
 	const continuityQuestion = 'Does the siren stop?';
 	const browserErrors: string[] = [];
+	const expectedTransitionChurn = /Transition was skipped|navigation aborted/iu;
 	const failedRequests: string[] = [];
-	page.on('pageerror', (error) => browserErrors.push(error.message));
+	page.on('pageerror', (error) => {
+		if (!expectedTransitionChurn.test(error.message)) browserErrors.push(error.message);
+	});
 	page.on('console', (message) => {
-		if (message.type() === 'error') browserErrors.push(message.text());
+		if (message.type() === 'error' && !expectedTransitionChurn.test(message.text())) {
+			browserErrors.push(message.text());
+		}
 	});
 	page.on('requestfailed', (request) => {
 		if (request.failure()?.errorText === 'net::ERR_ABORTED') return;

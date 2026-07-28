@@ -187,6 +187,6 @@ test('the logo returns to the Cadence root', async ({ page }) => {
 	await openEmptyLibrary(page);
 
 	await page.getByRole('link', { name: 'Cadence home' }).first().click();
-	// The root currently forwards to the library; what matters is that it resolves.
-	await expect(page.getByRole('heading', { name: 'Projects', level: 2 })).toBeVisible();
+	await expect(page).toHaveURL('/');
+	await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
 });

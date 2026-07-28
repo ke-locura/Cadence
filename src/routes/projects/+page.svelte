@@ -10,7 +10,6 @@
 	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import CreateProjectDialog from '$lib/components/project/CreateProjectDialog.svelte';
 	import CadenceImportPreviewDialog from '$lib/components/project/CadenceImportPreviewDialog.svelte';
-	import LuminousParticles from '$lib/components/motion/LuminousParticles.svelte';
 	import type { ProjectCardAction } from '$lib/components/dashboard/card-actions';
 	import { CADENCE_ARCHIVE_LIMITS } from '$lib/cadence-file/constants';
 	import type { ReadCadenceArchiveResult } from '$lib/cadence-file';
@@ -253,12 +252,11 @@
 		/>
 
 		<main class="page">
-			<LuminousParticles />
 			<div class="page__layer">
 				<header class="page__header">
 					<div class="page__intro">
 						<h2 class="page__title">Projects</h2>
-						<p class="page__lead">Everything you have written on this device.</p>
+						<p class="page__lead">A quiet home for every screenplay in your library.</p>
 					</div>
 					<div class="page__actions">
 						<Button
@@ -309,6 +307,20 @@
 						{projects.length}
 						{projects.length === 1 ? 'project' : 'projects'}
 					</p>
+					<div class="library-overview" aria-label="Library overview">
+						<div class="library-stat">
+							<span>Projects</span>
+							<strong>{projects.length}</strong>
+						</div>
+						<div class="library-stat">
+							<span>Pages written</span>
+							<strong>{projects.reduce((total, project) => total + project.pageCount, 0)}</strong>
+						</div>
+						<div class="library-stat">
+							<span>Latest edit</span>
+							<strong>{projects[0] ? 'Recently edited' : 'None yet'}</strong>
+						</div>
+					</div>
 
 					{#if !isSearching}
 						<RecentProjects projects={recent} href={(project) => projectOpenRoute(project.id)} />
@@ -424,9 +436,10 @@
 		isolation: isolate;
 		flex: 1;
 		width: 100%;
-		max-width: 1200px;
+		max-width: 1320px;
 		margin: 0 auto;
-		padding: var(--space-8) var(--space-6) var(--space-16);
+		padding: clamp(var(--space-6), 5vw, var(--space-10)) clamp(var(--space-5), 4vw, var(--space-10))
+			var(--space-16);
 		display: flex;
 		flex-direction: column;
 	}
@@ -457,15 +470,48 @@
 	}
 
 	.page__title {
-		font-size: 1.75rem;
-		font-weight: 600;
-		letter-spacing: -0.03em;
+		font-size: clamp(1.7rem, 3vw, 2.35rem);
+		font-weight: 620;
+		letter-spacing: -0.05em;
 	}
 
 	.page__lead {
 		margin-top: var(--space-2);
 		font-size: 0.9375rem;
 		color: var(--color-text-secondary);
+	}
+
+	.library-overview {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 1px;
+		overflow: hidden;
+		border: 1px solid var(--color-border-subtle);
+		border-radius: var(--radius-lg);
+		background: var(--color-border-subtle);
+	}
+
+	.library-stat {
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		gap: 5px;
+		padding: var(--space-4) var(--space-5);
+		background: var(--color-surface-1);
+	}
+
+	.library-stat span {
+		font-size: 0.7rem;
+		color: var(--color-text-muted);
+	}
+
+	.library-stat strong {
+		overflow: hidden;
+		font-size: 1.1rem;
+		font-weight: 600;
+		letter-spacing: -0.035em;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.page__summary {
@@ -512,6 +558,15 @@
 		);
 		background-size: 200% 100%;
 		animation: library-loading 1.2s linear infinite;
+	}
+
+	@media (max-width: 640px) {
+		.library-overview {
+			grid-template-columns: 1fr;
+		}
+		.library-stat {
+			padding-block: var(--space-3);
+		}
 	}
 
 	@keyframes library-loading {

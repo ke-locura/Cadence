@@ -93,8 +93,8 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
-		padding: var(--space-4) var(--space-3);
-		background: var(--color-surface-1);
+		padding: var(--space-5) var(--space-3) var(--space-4);
+		background: color-mix(in srgb, var(--color-surface-1) 94%, var(--color-background));
 	}
 
 	.wsnav__brand {
@@ -102,7 +102,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		padding: 0 var(--space-2);
-		margin-bottom: var(--space-6);
+		margin-bottom: var(--space-8);
 	}
 
 	.wsnav__home {
@@ -127,6 +127,7 @@
 	}
 
 	.wsnav__item {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
@@ -139,18 +140,31 @@
 		color: var(--color-text-secondary);
 		text-align: left;
 		transition:
-			background-color 0.15s ease,
-			color 0.15s ease;
+			transform var(--motion-duration-fast) var(--motion-ease-enter),
+			background-color var(--motion-duration-fast) var(--motion-ease-standard),
+			color var(--motion-duration-fast) var(--motion-ease-standard);
 	}
 
 	.wsnav__item:hover {
 		background: var(--color-surface-2);
 		color: var(--color-text-primary);
+		transform: translateX(2px);
 	}
 
 	.wsnav__item.is-active {
-		background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+		background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface-2));
 		color: var(--color-accent-bright);
+	}
+
+	.wsnav__item.is-active::before {
+		content: '';
+		position: absolute;
+		left: -3px;
+		top: 10px;
+		bottom: 10px;
+		width: 3px;
+		border-radius: 999px;
+		background: var(--color-accent);
 	}
 
 	.wsnav__footer {

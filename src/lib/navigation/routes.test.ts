@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { activeGlobalNav, globalNav, homeRoute, projectOpenRoute, projectsRoute } from './routes';
+import {
+	activeGlobalNav,
+	globalNav,
+	homeRoute,
+	newScreenplayRoute,
+	projectOpenRoute,
+	projectsRoute
+} from './routes';
 
 describe('route helpers', () => {
 	it('builds the destinations that exist', () => {
 		expect(homeRoute()).toBe('/');
 		expect(projectsRoute()).toBe('/projects');
+		expect(newScreenplayRoute()).toBe('/projects/new?type=screenplay');
 	});
 
 	it('opens a project by id', () => {
@@ -23,7 +31,11 @@ describe('globalNav', () => {
 		expect(globalNav().map((item) => item.id)).toEqual(['home', 'projects']);
 	});
 
-	it('gives every item a path', () => {
+	it('gives every item a path and its semantic icon', () => {
+		expect(globalNav().map(({ id, icon }) => [id, icon])).toEqual([
+			['home', 'home'],
+			['projects', 'projects']
+		]);
 		for (const item of globalNav()) {
 			expect(item.path).toBeTruthy();
 			expect(item.label).toBeTruthy();

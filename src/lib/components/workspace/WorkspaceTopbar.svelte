@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { Menu, Check, Loader2, CircleAlert, Circle } from '@lucide/svelte';
 	import WorkspaceHomeButton from './WorkspaceHomeButton.svelte';
+	import ThemeToggle from '$lib/components/ui/ThemeToggle.svelte';
 	import type { EditorSession, SaveStatus } from '$lib/stores/editor-store.svelte';
 	import type { WorkspaceState } from '$lib/stores/workspace-store.svelte';
 
@@ -80,23 +81,27 @@
 		>
 	</div>
 
-	{#if workspace.writingMode === 'bound'}
-		<div class="wstop__status" data-status={session.saveStatus} aria-live="polite">
-			{#if session.saveStatus === 'saved'}
-				<Check size={15} aria-hidden="true" />
-			{:else if session.saveStatus === 'saving'}
-				<Loader2 size={15} class="spin" aria-hidden="true" />
-			{:else if session.saveStatus === 'error'}
-				<CircleAlert size={15} aria-hidden="true" />
-			{:else}
-				<Circle size={15} aria-hidden="true" />
-			{/if}
-			<span>{statusLabel[session.saveStatus]}</span>
-			{#if session.saveStatus === 'error'}
-				<button type="button" class="wstop__retry" onclick={() => session.saveNow()}>Retry</button>
-			{/if}
-		</div>
-	{/if}
+	<div class="wstop__tools">
+		{#if workspace.writingMode === 'bound'}
+			<div class="wstop__status" data-status={session.saveStatus} aria-live="polite">
+				{#if session.saveStatus === 'saved'}
+					<Check size={15} aria-hidden="true" />
+				{:else if session.saveStatus === 'saving'}
+					<Loader2 size={15} class="spin" aria-hidden="true" />
+				{:else if session.saveStatus === 'error'}
+					<CircleAlert size={15} aria-hidden="true" />
+				{:else}
+					<Circle size={15} aria-hidden="true" />
+				{/if}
+				<span>{statusLabel[session.saveStatus]}</span>
+				{#if session.saveStatus === 'error'}
+					<button type="button" class="wstop__retry" onclick={() => session.saveNow()}>Retry</button
+					>
+				{/if}
+			</div>
+		{/if}
+		<ThemeToggle />
+	</div>
 </header>
 
 <style>
@@ -104,9 +109,10 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-2) var(--space-4);
+		min-height: 60px;
+		padding: var(--space-2) clamp(var(--space-3), 3vw, var(--space-6));
 		border-bottom: 1px solid var(--color-border-subtle);
-		background: var(--color-surface-1);
+		background: color-mix(in srgb, var(--color-surface-1) 94%, var(--color-background));
 	}
 
 	.wstop__menu {
@@ -137,9 +143,9 @@
 		min-width: 0;
 		height: 36px;
 		padding: 0 var(--space-2);
-		font-size: 0.9375rem;
-		font-weight: 600;
-		letter-spacing: -0.02em;
+		font-size: 1rem;
+		font-weight: 620;
+		letter-spacing: -0.035em;
 		color: var(--color-text-primary);
 		background: transparent;
 		border: 1px solid transparent;
@@ -164,19 +170,26 @@
 		white-space: nowrap;
 	}
 
+	.wstop__tools {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-3);
+		flex: none;
+	}
+
 	.wstop__views {
 		display: inline-flex;
 		align-items: center;
 		padding: 2px;
 		border: 1px solid var(--color-border-subtle);
-		border-radius: 3px;
+		border-radius: 999px;
 		background: var(--color-surface-2);
 	}
 
 	.wstop__views button {
 		height: 28px;
 		padding: 0 var(--space-3);
-		border-radius: 2px;
+		border-radius: 999px;
 		font-size: 0.75rem;
 		font-weight: 600;
 		color: var(--color-text-secondary);
@@ -192,6 +205,7 @@
 	.wstop__views button.is-active {
 		color: #fff;
 		background: var(--color-accent-action);
+		box-shadow: 0 3px 12px color-mix(in srgb, var(--color-accent) 22%, transparent);
 	}
 
 	.wstop__status[data-status='saved'] {

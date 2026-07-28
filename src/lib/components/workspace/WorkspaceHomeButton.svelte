@@ -1,5 +1,5 @@
 <script lang="ts">
-	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 
 	interface Props {
 		onclick: () => void | Promise<void>;
@@ -11,7 +11,7 @@
 </script>
 
 <button type="button" class:compact class="workspace-home" aria-label={label} {onclick}>
-	<CadenceLogo size="compact" decorative />
+	<Icon name="arrow-left" size={16} />
 	<span>Projects</span>
 </button>
 
@@ -30,11 +30,6 @@
 		font-size: 0.75rem;
 		font-weight: 600;
 		white-space: nowrap;
-	}
-
-	.workspace-home :global(.cadence-logo) {
-		width: 18px;
-		height: 18px;
 	}
 
 	.workspace-home:hover {

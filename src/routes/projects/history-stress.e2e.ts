@@ -291,11 +291,15 @@ test('persists and restores revision history through a real 70-plus-page project
 	]);
 
 	const browserErrors: string[] = [];
+	const expectedTransitionChurn = /Transition was skipped|navigation aborted/iu;
 	const watchPage = (target: Page): void => {
-		target.on('pageerror', (error) => browserErrors.push(error.message));
+		target.on('pageerror', (error) => {
+			if (!expectedTransitionChurn.test(error.message)) browserErrors.push(error.message);
+		});
 		target.on('console', (message) => {
 			if (
 				message.type() === 'error' &&
+				!expectedTransitionChurn.test(message.text()) &&
 				/DataCloneError|snapshot-save|autosave|IndexedDB/iu.test(message.text())
 			) {
 				browserErrors.push(message.text());

@@ -40,7 +40,7 @@
 
 <style>
 	.recent__heading {
-		font-size: 0.75rem;
+		font-size: 0.68rem;
 		font-weight: 600;
 		text-transform: uppercase;
 		letter-spacing: 0.08em;
@@ -51,7 +51,7 @@
 	.recent__list {
 		display: flex;
 		flex-direction: column;
-		background: var(--color-surface-1);
+		background: color-mix(in srgb, var(--color-surface-1) 94%, var(--color-background));
 		border: 1px solid var(--color-border-subtle);
 		border-radius: var(--radius-lg);
 		overflow: hidden;
@@ -66,16 +66,19 @@
 		align-items: center;
 		gap: var(--space-4);
 		width: 100%;
-		min-height: 56px;
-		padding: var(--space-3) var(--space-4);
+		min-height: 64px;
+		padding: var(--space-3) var(--space-5);
 		color: inherit;
 		text-align: left;
 		background: transparent;
-		transition: background-color 0.15s ease;
+		transition:
+			transform var(--motion-duration-fast) var(--motion-ease-enter),
+			background-color var(--motion-duration-fast) var(--motion-ease-standard);
 	}
 
 	.recent__row:hover {
 		background: var(--color-surface-2);
+		transform: translateX(3px);
 	}
 
 	.recent__main {

@@ -53,6 +53,8 @@
 		"vitest-browser-svelte": "^2.1.1"
 	},
 	"dependencies": {
+		"@fontsource-variable/geist": "^5.3.0",
+		"@fontsource-variable/geist-mono": "^5.3.0",
 		"@fontsource/courier-prime": "^5.3.0",
 		"@fontsource/unifont": "^5.3.0",
 		"@lucide/svelte": "^1.25.0",

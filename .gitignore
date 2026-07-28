@@ -27,3 +27,5 @@ test-results
 # Export fixtures the e2e suite writes; output/test-logs stays tracked
 output/pdf
 output/screenplay
+
+debug.log

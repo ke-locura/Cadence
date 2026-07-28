@@ -154,6 +154,6 @@
 
 	.suggest__hint {
 		font-size: 0.6875rem;
-		color: var(--color-text-secondary);
+		color: var(--color-text-primary);
 	}
 </style>

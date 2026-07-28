@@ -1,6 +1,9 @@
 body {
 	background: var(--color-background);
 	color: var(--color-text-primary);
+	transition:
+		background-color var(--motion-duration-slow) var(--motion-ease-standard),
+		color var(--motion-duration-slow) var(--motion-ease-standard);
 }
 
 ::selection {

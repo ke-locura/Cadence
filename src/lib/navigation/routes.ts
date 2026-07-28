@@ -1,5 +1,6 @@
 import { resolve } from '$app/paths';
 import type { ResolvedPathname } from '$app/types';
+import type { IconName } from '$lib/components/ui/Icon.svelte';
 
 /**
  * Every Cadence URL is built here. Components import these helpers rather than
@@ -19,6 +20,11 @@ export function homeRoute(): ResolvedPathname {
 
 export function projectsRoute(): ResolvedPathname {
 	return resolve('/projects');
+}
+
+/** The only creation route exposed while the screenplay workspace is complete. */
+export function newScreenplayRoute(): ResolvedPathname {
+	return resolve('/projects/new?type=screenplay');
 }
 
 /**
@@ -43,6 +49,7 @@ export interface GlobalNavItem {
 	id: GlobalNavId;
 	label: string;
 	path: ResolvedPathname;
+	icon: IconName;
 }
 
 /**
@@ -51,8 +58,8 @@ export interface GlobalNavItem {
  */
 export function globalNav(): GlobalNavItem[] {
 	return [
-		{ id: 'home', label: 'Home', path: homeRoute() },
-		{ id: 'projects', label: 'Projects', path: projectsRoute() }
+		{ id: 'home', label: 'Home', path: homeRoute(), icon: 'home' },
+		{ id: 'projects', label: 'Projects', path: projectsRoute(), icon: 'projects' }
 	];
 }
 

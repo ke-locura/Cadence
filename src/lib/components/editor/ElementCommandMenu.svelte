@@ -122,7 +122,7 @@
 		font-weight: 400;
 		text-transform: none;
 		letter-spacing: 0;
-		color: var(--color-text-secondary);
+		color: var(--color-text-primary);
 	}
 
 	@keyframes cadence-command-enter {

@@ -5,6 +5,7 @@
 	--motion-duration-panel: 220ms;
 	--motion-duration-route: 280ms;
 	--motion-duration-preview: 320ms;
+	--motion-duration-slow: 420ms;
 	--motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 	--motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
 	--motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
@@ -12,6 +13,41 @@
 	--motion-distance-xs: 4px;
 	--motion-distance-sm: 8px;
 	--motion-distance-md: 16px;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: var(--motion-duration-route);
+	animation-timing-function: var(--motion-ease-enter);
+}
+
+::view-transition-old(root) {
+	animation-name: cadence-view-old;
+}
+
+::view-transition-new(root) {
+	animation-name: cadence-view-new;
+}
+
+@keyframes cadence-view-old {
+	to {
+		opacity: 0;
+		transform: translateY(-8px) scale(0.995);
+		filter: blur(3px);
+	}
+}
+
+@keyframes cadence-view-new {
+	from {
+		opacity: 0;
+		transform: translateY(10px) scale(0.995);
+		filter: blur(2px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+		filter: blur(0);
+	}
 }
 
 @keyframes cadence-page-next-enter {
@@ -66,6 +102,7 @@
 		--motion-duration-panel: 1ms;
 		--motion-duration-route: 1ms;
 		--motion-duration-preview: 1ms;
+		--motion-duration-slow: 1ms;
 		--motion-distance-xs: 0px;
 		--motion-distance-sm: 0px;
 		--motion-distance-md: 0px;

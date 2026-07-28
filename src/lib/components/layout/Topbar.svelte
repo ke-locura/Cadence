@@ -4,6 +4,7 @@
 	import Input from '$lib/components/ui/Input.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import CadenceLogo from '$lib/components/brand/CadenceLogo.svelte';
+	import ThemeToggle from '$lib/components/ui/ThemeToggle.svelte';
 	import { homeRoute } from '$lib/navigation/routes';
 
 	interface Props {
@@ -45,6 +46,7 @@
 	</div>
 
 	<div class="topbar__actions">
+		<ThemeToggle />
 		<Button size="md" onclick={() => onNewProject?.()} disabled={newProjectDisabled}>
 			<Icon name="plus" size={16} />
 			<span class="topbar__new-label">New project</span>
@@ -58,10 +60,10 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-3) var(--space-6);
+		padding: var(--space-4) clamp(var(--space-4), 4vw, var(--space-8));
 		border-bottom: 1px solid var(--color-border-subtle);
-		background: color-mix(in srgb, var(--color-background) 82%, transparent);
-		backdrop-filter: blur(8px);
+		background: color-mix(in srgb, var(--color-background) 86%, transparent);
+		backdrop-filter: blur(14px);
 	}
 
 	.topbar__lead {

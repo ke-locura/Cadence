@@ -410,7 +410,7 @@
 
 	@media (min-width: 1024px) {
 		.shell {
-			grid-template-columns: 248px 1fr;
+			grid-template-columns: 232px 1fr;
 		}
 
 		.shell.is-focus {

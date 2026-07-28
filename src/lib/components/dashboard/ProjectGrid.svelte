@@ -25,7 +25,7 @@
 	.grid {
 		display: grid;
 		grid-template-columns: 1fr;
-		gap: var(--space-4);
+		gap: var(--space-5);
 	}
 
 	@media (min-width: 640px) {
