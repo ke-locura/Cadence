@@ -140,13 +140,24 @@ function remappedReference(
 	return remapped;
 }
 
+export interface DuplicateOptions {
+	/**
+	 * Rewrites the document on its way into the copy, before identities are
+	 * remapped. Translation uses this to swap every element's text while the
+	 * duplicate machinery guarantees the structure. The result is parsed, so a
+	 * transform cannot smuggle an invalid document into storage.
+	 */
+	transformDocument?: (document: ScriptDocument) => ScriptDocument;
+}
+
 /**
  * Duplicate a persisted project and screenplay without sharing any mutable
  * project, document, element, scene, character or dual-dialogue identity.
  */
 export async function duplicateProjectWithDocument(
 	sourceProjectId: string,
-	title?: string
+	title?: string,
+	options: DuplicateOptions = {}
 ): Promise<Project> {
 	const sourceProject = await projectsRepo.getProject(sourceProjectId);
 	if (!sourceProject) throw new Error('The project to duplicate could not be found.');
@@ -155,7 +166,10 @@ export async function duplicateProjectWithDocument(
 		(await documentsRepo.getDocument(sourceProject.documentId)) ??
 		(await documentsRepo.getDocumentByProject(sourceProject.id));
 	if (!storedDocument) throw new Error('The screenplay to duplicate could not be found.');
-	const sourceDocument = scriptDocumentSchema.parse(storedDocument);
+	const parsedSource = scriptDocumentSchema.parse(storedDocument);
+	const sourceDocument = options.transformDocument
+		? scriptDocumentSchema.parse(options.transformDocument(parsedSource))
+		: parsedSource;
 	const sourceEntities = await getDb().entities.get(sourceProject.id);
 
 	const requestedTitle = title === undefined ? defaultDuplicateTitle(sourceProject.title) : title;
@@ -229,7 +243,12 @@ export async function duplicateProjectWithDocument(
 		documentId,
 		createdAt: now,
 		updatedAt: now,
-		lastOpenedAt: now
+		lastOpenedAt: now,
+		// A copy is a fresh start: it does not inherit the original's pin or
+		// shelf, which describe the writer's relationship to that project.
+		pinnedAt: null,
+		archivedAt: null,
+		trashedAt: null
 	});
 	const workspace = createDefaultWorkspaceRecord(project.id, project.writingMode, now);
 	const entityRecord = sourceEntities

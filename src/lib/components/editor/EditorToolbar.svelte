@@ -16,8 +16,10 @@
 	import Save from '@lucide/svelte/icons/save';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import FileDown from '@lucide/svelte/icons/file-down';
+	import Languages from '@lucide/svelte/icons/languages';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import CadenceImportPreviewDialog from '$lib/components/project/CadenceImportPreviewDialog.svelte';
+	import TranslateDialog from './TranslateDialog.svelte';
 	import { elementLabel, TOOLBAR_ELEMENT_COMMANDS } from '$lib/screenplay';
 	import { CADENCE_ARCHIVE_LIMITS } from '$lib/cadence-file/constants';
 	import type { ReadCadenceArchiveResult } from '$lib/cadence-file';
@@ -49,6 +51,7 @@
 	let exportingPdf = $state(false);
 	let exportingCadence = $state(false);
 	let duplicating = $state(false);
+	let translateOpen = $state(false);
 	let pendingCadence = $state<ReadCadenceArchiveResult | null>(null);
 	let cadenceCanReplace = $state(false);
 	let cadenceImportBusy = $state(false);
@@ -243,6 +246,17 @@
 		} finally {
 			cadenceImportBusy = false;
 		}
+	}
+
+	/**
+	 * The dialog reads the screenplay on screen while the copy is built from
+	 * the stored one, so everything is saved first and the dialog only opens
+	 * once the two are the same document.
+	 */
+	async function openTranslate(): Promise<void> {
+		exportOpen = false;
+		if (!(await saveAllNow())) return;
+		translateOpen = true;
 	}
 
 	async function duplicateProject(): Promise<void> {
@@ -568,6 +582,16 @@
 						<Upload size={15} aria-hidden="true" /> Import Final Draft (.fdx)
 					</button>
 					<div class="export__sep" aria-hidden="true"></div>
+					<div class="export__heading" role="presentation">Language</div>
+					<button
+						type="button"
+						role="menuitem"
+						class="export__item"
+						onclick={() => void openTranslate()}
+					>
+						<Languages size={15} aria-hidden="true" /> Translate Screenplay
+					</button>
+					<div class="export__sep" aria-hidden="true"></div>
 					<div class="export__heading" role="presentation">Delivery</div>
 					<button
 						type="button"
@@ -651,6 +675,18 @@
 		onclose={closeCadencePreview}
 		onconfirm={(mode) => void confirmCadenceImport(mode)}
 		{onhome}
+	/>
+{/if}
+
+{#if translateOpen}
+	<TranslateDialog
+		project={session.project}
+		document={session.document}
+		onclose={() => (translateOpen = false)}
+		oncreated={async (translated) => {
+			translateOpen = false;
+			await goto(projectOpenRoute(translated.id));
+		}}
 	/>
 {/if}
 

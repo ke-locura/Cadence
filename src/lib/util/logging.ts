@@ -13,6 +13,7 @@ export type CadenceOperation =
 	| 'project-duplicate'
 	| 'project-delete'
 	| 'project-lifecycle'
+	| 'project-translate'
 	| 'project-file-export'
 	| 'project-file-import';
 
