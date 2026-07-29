@@ -27,6 +27,18 @@
 
 	const estimate = $derived<RuntimeEstimate>(estimateRuntime(script, pageCount));
 	const confidencePercent = $derived(Math.round(estimate.confidence * 100));
+	/**
+	 * How fast the script spends its material. Both rates divide by the
+	 * estimate's own exact seconds, so they always agree with the headline
+	 * number rather than with a rounded copy of it.
+	 */
+	const estimateMinutes = $derived(estimate.totalSeconds / 60);
+	const wordsPerMinute = $derived(
+		estimateMinutes > 0 ? Math.round(estimate.words / estimateMinutes) : 0
+	);
+	const pagesPerMinute = $derived(
+		estimateMinutes > 0 ? Math.round((estimate.pages / estimateMinutes) * 100) / 100 : 0
+	);
 
 	let displayedMinutes = $state(0);
 
@@ -122,6 +134,18 @@
 				<dt>Avg scene</dt>
 				<dd>{Math.round(estimate.averageSceneSeconds)}s</dd>
 			</div>
+			{#if wordsPerMinute > 0}
+				<div>
+					<dt>Words/min</dt>
+					<dd>{wordsPerMinute}</dd>
+				</div>
+			{/if}
+			{#if pagesPerMinute > 0}
+				<div>
+					<dt>Pages/min</dt>
+					<dd>{pagesPerMinute}</dd>
+				</div>
+			{/if}
 			{#if estimate.montageScenes > 0}
 				<div>
 					<dt>Montages</dt>

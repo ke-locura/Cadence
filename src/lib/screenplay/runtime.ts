@@ -98,6 +98,8 @@ export interface RuntimeEstimate {
 	dialogueDensity: number;
 	/** Words of action as a share of all words, 0 to 1. */
 	actionDensity: number;
+	/** Every word the estimate priced, across all element kinds. */
+	words: number;
 	scenes: number;
 	pages: number;
 	averageSceneSeconds: number;
@@ -329,6 +331,7 @@ export function estimateRuntime(
 		pace: paceFor(pages === 0 ? 1 : totalSeconds / (pages * 60)),
 		dialogueDensity,
 		actionDensity,
+		words: totalWords,
 		scenes: scenes.length,
 		pages,
 		averageSceneSeconds: round(averageSceneSeconds),

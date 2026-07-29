@@ -16,7 +16,6 @@
 		translationAvailability,
 		TRANSLATION_LANGUAGES,
 		type TranslationAvailability,
-		type TranslationSegment,
 		type TranslationSession
 	} from '$lib/translate';
 	import { duplicateProjectWithDocument } from '$lib/stores/project-store';
@@ -67,14 +66,18 @@
 	const segments = $derived(extractSegments(script, { translateCharacterNames: translateNames }));
 	const busy = $derived(phase.step !== 'configure' && phase.step !== 'review');
 
-	/** Sample pairs for review: enough to judge tone, not a full manuscript. */
+	/**
+	 * Sample pairs for review: enough to judge tone, not a full manuscript.
+	 * Plain collections are correct here: this runs once per call over a
+	 * finished translation map, not as reactive state.
+	 */
 	function samplePairs(translations: Map<string, string>): Array<[string, string]> {
-		const seen = new Set<string>();
+		const seen: string[] = [];
 		const pairs: Array<[string, string]> = [];
 		for (const segment of segments) {
 			const translated = translations.get(segmentKey(segment));
-			if (!translated || seen.has(segment.text) || translated === segment.text) continue;
-			seen.add(segment.text);
+			if (!translated || seen.includes(segment.text) || translated === segment.text) continue;
+			seen.push(segment.text);
 			pairs.push([segment.text, translated]);
 			if (pairs.length >= 5) break;
 		}

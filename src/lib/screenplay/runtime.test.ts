@@ -128,6 +128,17 @@ describe('estimateRuntime', () => {
 		expect(secondsPerPage(action)).toBeGreaterThan(secondsPerPage(dialogue));
 	});
 
+	it('reports the word count it priced, consistent with its own densities', () => {
+		const estimate = estimateRuntime(documentOf(repeat(10, (i) => dialogueScene(`s${i}`, 8))));
+		expect(estimate.words).toBeGreaterThan(0);
+		// The two density shares are fractions of this same total, so together
+		// with it they reconstruct the absolute dialogue and action word counts.
+		const dialogueWords = estimate.words * estimate.dialogueDensity;
+		const actionWords = estimate.words * estimate.actionDensity;
+		expect(Math.round(dialogueWords + actionWords)).toBeLessThanOrEqual(estimate.words);
+		expect(estimateRuntime(emptyDocument).words).toBe(0);
+	});
+
 	it('reports the mix that produced the estimate', () => {
 		const estimate = estimateRuntime(documentOf(dialogueScene('s1', 20)));
 		expect(estimate.dialogueDensity).toBeGreaterThan(0.9);
