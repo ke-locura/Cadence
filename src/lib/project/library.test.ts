@@ -5,8 +5,11 @@ import {
 	PROJECT_SORTS,
 	PROJECT_SORT_LABELS,
 	RECENT_PROJECT_LIMIT,
+	activeProjects,
 	filterCounts,
 	filterProjects,
+	isPinned,
+	projectShelf,
 	sortProjects,
 	projectEditedLabel,
 	projectFormatLabel,
@@ -235,12 +238,126 @@ describe('filterProjects', () => {
 
 	it('counts every filter, including the ones that would be empty', () => {
 		const counts = filterCounts(library);
-		expect(counts).toEqual({ all: 3, draft: 1, 'in-revision': 1, complete: 1 });
-		expect(filterCounts([])).toEqual({ all: 0, draft: 0, 'in-revision': 0, complete: 0 });
+		expect(counts).toEqual({
+			all: 3,
+			draft: 1,
+			'in-revision': 1,
+			complete: 1,
+			archived: 0,
+			trash: 0
+		});
+		expect(filterCounts([])).toEqual({
+			all: 0,
+			draft: 0,
+			'in-revision': 0,
+			complete: 0,
+			archived: 0,
+			trash: 0
+		});
 	});
 
 	it('labels every filter and sort it can offer', () => {
 		for (const filter of PROJECT_FILTERS) expect(PROJECT_FILTER_LABELS[filter]).toBeTruthy();
 		for (const sort of PROJECT_SORTS) expect(PROJECT_SORT_LABELS[sort]).toBeTruthy();
+	});
+});
+
+describe('shelves', () => {
+	const active = project({ id: 'active' });
+	const archived = project({ id: 'archived', archivedAt: '2026-06-01T00:00:00.000Z' });
+	const trashed = project({ id: 'trashed', trashedAt: '2026-06-02T00:00:00.000Z' });
+	const archivedThenTrashed = project({
+		id: 'both',
+		archivedAt: '2026-06-01T00:00:00.000Z',
+		trashedAt: '2026-06-02T00:00:00.000Z'
+	});
+	const library = [active, archived, trashed, archivedThenTrashed];
+
+	it('rows written before the shelf existed parse as ordinary active projects', () => {
+		const legacy = projectSchema.parse({
+			id: 'legacy',
+			title: 'Legacy',
+			format: 'blank',
+			status: 'draft',
+			createdAt: '2025-01-01T00:00:00.000Z',
+			updatedAt: '2025-01-01T00:00:00.000Z',
+			lastOpenedAt: null,
+			documentId: 'legacy-doc',
+			pageCount: 0,
+			estimatedRuntimeMinutes: 0
+		});
+		expect(projectShelf(legacy)).toBe('active');
+		expect(isPinned(legacy)).toBe(false);
+	});
+
+	it('puts each project on exactly one shelf, and trash outranks archive', () => {
+		expect(projectShelf(active)).toBe('active');
+		expect(projectShelf(archived)).toBe('archived');
+		expect(projectShelf(trashed)).toBe('trash');
+		expect(projectShelf(archivedThenTrashed)).toBe('trash');
+	});
+
+	it('keeps the working library to the active shelf', () => {
+		expect(activeProjects(library).map((p) => p.id)).toEqual(['active']);
+		expect(filterProjects(library, 'all').map((p) => p.id)).toEqual(['active']);
+	});
+
+	it('shows the archived shelf without the trashed project that was once archived', () => {
+		expect(filterProjects(library, 'archived').map((p) => p.id)).toEqual(['archived']);
+	});
+
+	it('shows everything in the trash regardless of where it came from', () => {
+		expect(filterProjects(library, 'trash').map((p) => p.id)).toEqual(['trashed', 'both']);
+	});
+
+	it('keeps a status chip from reaching past the active shelf', () => {
+		// Every fixture is a draft; only the active one may answer for "draft".
+		expect(filterProjects(library, 'draft').map((p) => p.id)).toEqual(['active']);
+	});
+
+	it('leaves shelved work out of the recent list', () => {
+		expect(recentProjects(library).map((p) => p.id)).toEqual(['active']);
+	});
+});
+
+describe('pinned ordering', () => {
+	const plain = project({ id: 'plain', title: 'Alpha', updatedAt: '2026-07-01T00:00:00.000Z' });
+	const pinnedOld = project({
+		id: 'pinned-old',
+		title: 'Zulu',
+		updatedAt: '2026-01-01T00:00:00.000Z',
+		pinnedAt: '2026-05-01T00:00:00.000Z'
+	});
+	const pinnedNew = project({
+		id: 'pinned-new',
+		title: 'Middle',
+		updatedAt: '2026-02-01T00:00:00.000Z',
+		pinnedAt: '2026-06-01T00:00:00.000Z'
+	});
+	const library = [plain, pinnedOld, pinnedNew];
+
+	it('floats pinned projects to the front of every sort', () => {
+		for (const sort of PROJECT_SORTS) {
+			const ordered = sortProjects(library, sort).map((p) => p.id);
+			expect(ordered.slice(0, 2).sort()).toEqual(['pinned-new', 'pinned-old']);
+			expect(ordered[2]).toBe('plain');
+		}
+	});
+
+	it('orders the pinned group by most recent pin', () => {
+		expect(sortProjects(library, 'recent').map((p) => p.id)).toEqual([
+			'pinned-new',
+			'pinned-old',
+			'plain'
+		]);
+	});
+
+	it('still orders the unpinned rest by the chosen sort', () => {
+		const another = project({ id: 'beta', title: 'Beta', updatedAt: '2026-03-01T00:00:00.000Z' });
+		expect(sortProjects([plain, another, pinnedNew], 'title').map((p) => p.id)).toEqual([
+			'pinned-new',
+			'plain',
+			'beta'
+		]);
 	});
 });

@@ -30,6 +30,30 @@ function editedAt(project: Project): number {
 	return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
 }
 
+/* Shelves */
+
+/**
+ * Where a project lives in the library. Trash wins over archive so a trashed
+ * project never appears on two shelves at once, and `archivedAt` survives a
+ * trip through the trash: restore puts the project back where it came from.
+ */
+export type ProjectShelf = 'active' | 'archived' | 'trash';
+
+export function projectShelf(project: Pick<Project, 'archivedAt' | 'trashedAt'>): ProjectShelf {
+	if (project.trashedAt) return 'trash';
+	if (project.archivedAt) return 'archived';
+	return 'active';
+}
+
+/** The working library: what Home, recents, and the default view describe. */
+export function activeProjects(projects: readonly Project[]): Project[] {
+	return projects.filter((project) => projectShelf(project) === 'active');
+}
+
+export function isPinned(project: Pick<Project, 'pinnedAt'>): boolean {
+	return project.pinnedAt !== null;
+}
+
 /* Sorting and filtering */
 
 export const PROJECT_SORTS = ['recent', 'title', 'longest'] as const;
@@ -42,44 +66,74 @@ export const PROJECT_SORT_LABELS: Record<ProjectSort, string> = {
 };
 
 /** `all` is not a status; it is the absence of a status filter. */
-export type ProjectFilter = 'all' | ProjectStatus;
+export type ProjectFilter = 'all' | ProjectStatus | 'archived' | 'trash';
 
-export const PROJECT_FILTERS: readonly ProjectFilter[] = ['all', ...PROJECT_STATUSES];
+export const PROJECT_FILTERS: readonly ProjectFilter[] = [
+	'all',
+	...PROJECT_STATUSES,
+	'archived',
+	'trash'
+];
 
 export const PROJECT_FILTER_LABELS: Record<ProjectFilter, string> = {
 	all: 'All',
 	draft: 'Draft',
 	'in-revision': 'In revision',
-	complete: 'Complete'
+	complete: 'Complete',
+	archived: 'Archived',
+	trash: 'Trash'
 };
 
 /**
- * Order the library. Title sort is locale-aware and numeric so "Scene 2" comes
- * before "Scene 10", which a plain code-point comparison gets backwards.
+ * Order the library. Pinned projects come first in every order: a pin is the
+ * writer saying "keep this in reach", which outranks whatever the sort key
+ * says. Within the pinned group the most recent pin leads. Title sort is
+ * locale-aware and numeric so "Scene 2" comes before "Scene 10", which a plain
+ * code-point comparison gets backwards.
  */
 export function sortProjects(projects: readonly Project[], sort: ProjectSort): Project[] {
+	const pinRank = (project: Project): number =>
+		project.pinnedAt ? Date.parse(project.pinnedAt) : Number.NEGATIVE_INFINITY;
+	const byPin = (a: Project, b: Project) =>
+		Number(isPinned(b)) - Number(isPinned(a)) || pinRank(b) - pinRank(a);
+
 	switch (sort) {
 		case 'title':
-			return [...projects].sort((a, b) =>
-				a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })
+			return [...projects].sort(
+				(a, b) =>
+					byPin(a, b) ||
+					a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })
 			);
 		case 'longest':
-			return [...projects].sort((a, b) => b.pageCount - a.pageCount || editedAt(b) - editedAt(a));
+			return [...projects].sort(
+				(a, b) => byPin(a, b) || b.pageCount - a.pageCount || editedAt(b) - editedAt(a)
+			);
 		case 'recent':
 		default:
-			return sortByRecency(projects);
+			return [...projects].sort((a, b) => byPin(a, b) || editedAt(b) - editedAt(a));
 	}
 }
 
 export function filterProjects(projects: readonly Project[], filter: ProjectFilter): Project[] {
-	return filter === 'all' ? [...projects] : projects.filter((project) => project.status === filter);
+	switch (filter) {
+		case 'all':
+			return activeProjects(projects);
+		case 'archived':
+			return projects.filter((project) => projectShelf(project) === 'archived');
+		case 'trash':
+			return projects.filter((project) => projectShelf(project) === 'trash');
+		default:
+			return projects.filter(
+				(project) => projectShelf(project) === 'active' && project.status === filter
+			);
+	}
 }
 
 /** How many projects each filter would show, for the counts on the filter chips. */
 export function filterCounts(projects: readonly Project[]): Record<ProjectFilter, number> {
-	const counts = { all: projects.length } as Record<ProjectFilter, number>;
-	for (const status of PROJECT_STATUSES) {
-		counts[status] = projects.filter((project) => project.status === status).length;
+	const counts = {} as Record<ProjectFilter, number>;
+	for (const filter of PROJECT_FILTERS) {
+		counts[filter] = filterProjects(projects, filter).length;
 	}
 	return counts;
 }
@@ -102,12 +156,16 @@ function normalise(value: string): string {
 		.toLowerCase();
 }
 
-/** The head of the recency order, which is what "Recent" means here. */
+/**
+ * The head of the recency order, which is what "Recent" means here. Shelved
+ * and trashed projects are excluded: recent is an invitation to continue, and
+ * the writer has said these are set aside.
+ */
 export function recentProjects(
 	projects: readonly Project[],
 	limit = RECENT_PROJECT_LIMIT
 ): Project[] {
-	return sortByRecency(projects).slice(0, Math.max(0, limit));
+	return sortByRecency(activeProjects(projects)).slice(0, Math.max(0, limit));
 }
 
 /** The writing type badge on a card. Reads the canonical discriminator, never the format. */

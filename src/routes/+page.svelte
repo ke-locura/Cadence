@@ -14,7 +14,7 @@
 		projectsRoute
 	} from '$lib/navigation/routes';
 	import { listStoredProjects } from '$lib/stores/project-store';
-	import { recentProjects, sortByRecency } from '$lib/project/library';
+	import { activeProjects, recentProjects, sortByRecency } from '$lib/project/library';
 	import { relativeTime, statusMeta, type Project } from '$lib/project/types';
 	import { logInternalError, storageFailureMessage } from '$lib/util/logging';
 
@@ -28,8 +28,12 @@
 		loadState = 'loading';
 		loadError = '';
 		try {
+			// Home is the working desk: what is archived or in the trash has been
+			// deliberately set aside and does not greet the writer here.
 			projects = sortByRecency(
-				(await listStoredProjects()).filter((project) => project.projectType === 'screenplay')
+				activeProjects(await listStoredProjects()).filter(
+					(project) => project.projectType === 'screenplay'
+				)
 			);
 			loadState = 'ready';
 		} catch (error) {

@@ -125,7 +125,20 @@ export const projectSchema = z.object({
 	lastOpenedAt: isoDatetime.nullable(),
 	documentId: z.string().min(1),
 	pageCount: z.number().int().nonnegative(),
-	estimatedRuntimeMinutes: z.number().nonnegative()
+	estimatedRuntimeMinutes: z.number().nonnegative(),
+	/**
+	 * Library lifecycle, as timestamps rather than booleans so the shelf can say
+	 * *when* something was set aside, and so "pinned" can mean "most recently
+	 * pinned first". All three default to null: every row written before the
+	 * shelf existed is an ordinary active project, which is simply true.
+	 *
+	 * Trash and archive are independent axes deliberately. Trashing an archived
+	 * project must remember it was archived, so restoring it puts it back on
+	 * the shelf it came from rather than resurfacing it in the active library.
+	 */
+	pinnedAt: isoDatetime.nullable().default(null),
+	archivedAt: isoDatetime.nullable().default(null),
+	trashedAt: isoDatetime.nullable().default(null)
 });
 
 export type Project = z.infer<typeof projectSchema>;

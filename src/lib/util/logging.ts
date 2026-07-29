@@ -12,6 +12,7 @@ export type CadenceOperation =
 	| 'interchange-import'
 	| 'project-duplicate'
 	| 'project-delete'
+	| 'project-lifecycle'
 	| 'project-file-export'
 	| 'project-file-import';
 

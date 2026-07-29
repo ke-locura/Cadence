@@ -25,6 +25,8 @@
 	import {
 		filterCounts,
 		filterProjects,
+		isPinned,
+		projectShelf,
 		recentProjects,
 		searchProjects,
 		sortByRecency,
@@ -59,6 +61,13 @@
 	let deleting = $state<Project | null>(null);
 	let deleteBusy = $state(false);
 	let deleteError = $state('');
+
+	/**
+	 * The project most recently moved to the trash, held so the notice can offer
+	 * an immediate undo. Trashing is reversible, so it asks for no confirmation;
+	 * the undo is what stands in for one.
+	 */
+	let lastTrashed = $state<Project | null>(null);
 
 	// Opening a .cadence file lives here until `/import` exists; it is a working
 	// capability today and is moved rather than dropped when that route lands.
@@ -165,6 +174,57 @@
 		deleting = project;
 	}
 
+	/** Patch one lifecycle axis, then re-read the library so every count agrees. */
+	async function runLifecycleAction(
+		project: Project,
+		failure: string,
+		action: () => Promise<void>
+	): Promise<void> {
+		actionError = '';
+		try {
+			await action();
+			await loadLibrary();
+		} catch (error) {
+			logInternalError('project-lifecycle', error);
+			actionError = storageFailureMessage(error, failure);
+		}
+	}
+
+	function togglePin(project: Project): void {
+		void runLifecycleAction(
+			project,
+			`“${project.title}” could not be ${isPinned(project) ? 'unpinned' : 'pinned'}.`,
+			() => projectsRepo.setProjectPinned(project.id, !isPinned(project))
+		);
+	}
+
+	function setArchived(project: Project, archived: boolean): void {
+		void runLifecycleAction(
+			project,
+			`“${project.title}” could not be ${archived ? 'archived' : 'unarchived'}.`,
+			() => projectsRepo.setProjectArchived(project.id, archived)
+		);
+	}
+
+	function moveToTrash(project: Project): void {
+		lastTrashed = null;
+		void runLifecycleAction(
+			project,
+			`“${project.title}” could not be moved to the trash. Nothing was changed.`,
+			async () => {
+				await projectsRepo.moveProjectToTrash(project.id);
+				lastTrashed = project;
+			}
+		);
+	}
+
+	function restoreFromTrash(project: Project): void {
+		if (lastTrashed?.id === project.id) lastTrashed = null;
+		void runLifecycleAction(project, `“${project.title}” could not be restored.`, () =>
+			projectsRepo.restoreProjectFromTrash(project.id)
+		);
+	}
+
 	async function confirmDelete(): Promise<void> {
 		const target = deleting;
 		if (!target || deleteBusy) return;
@@ -172,6 +232,7 @@
 		deleteError = '';
 		try {
 			await projectsRepo.deleteProject(target.id);
+			if (lastTrashed?.id === target.id) lastTrashed = null;
 			deleting = null;
 			await loadLibrary();
 		} catch (error) {
@@ -186,21 +247,57 @@
 	}
 
 	/**
-	 * Only the actions Cadence can actually carry out. There is no trash yet, so
-	 * no "Move to Trash" is offered; delete says plainly that it is permanent.
+	 * Only the actions Cadence can actually carry out, and only the ones that
+	 * make sense on the project's current shelf. Permanent deletion is offered
+	 * solely from the trash: the reversible step always comes first.
 	 */
 	function actionsFor(project: Project): ProjectCardAction[] {
-		return [
-			{ id: 'rename', label: 'Rename', run: () => openRename(project) },
-			{ id: 'duplicate', label: 'Duplicate', run: () => void duplicate(project) },
-			{ id: 'export', label: 'Export .cadence file', run: () => void exportProject(project) },
-			{
-				id: 'delete',
-				label: 'Delete permanently',
-				destructive: true,
-				run: () => openDelete(project)
-			}
-		];
+		switch (projectShelf(project)) {
+			case 'trash':
+				return [
+					{ id: 'restore', label: 'Restore', run: () => restoreFromTrash(project) },
+					{
+						id: 'delete',
+						label: 'Delete permanently',
+						destructive: true,
+						run: () => openDelete(project)
+					}
+				];
+			case 'archived':
+				return [
+					{ id: 'unarchive', label: 'Unarchive', run: () => setArchived(project, false) },
+					{ id: 'export', label: 'Export .cadence file', run: () => void exportProject(project) },
+					{
+						id: 'trash',
+						label: 'Move to Trash',
+						destructive: true,
+						run: () => moveToTrash(project)
+					}
+				];
+			default:
+				return [
+					{
+						id: 'pin',
+						label: isPinned(project) ? 'Unpin' : 'Pin',
+						run: () => togglePin(project)
+					},
+					{ id: 'rename', label: 'Rename', run: () => openRename(project) },
+					{ id: 'duplicate', label: 'Duplicate', run: () => void duplicate(project) },
+					{ id: 'export', label: 'Export .cadence file', run: () => void exportProject(project) },
+					{ id: 'archive', label: 'Archive', run: () => setArchived(project, true) },
+					{
+						id: 'trash',
+						label: 'Move to Trash',
+						destructive: true,
+						run: () => moveToTrash(project)
+					}
+				];
+		}
+	}
+
+	/** Trashed projects are records, not doors: they open only after a restore. */
+	function cardHref(project: Project) {
+		return projectShelf(project) === 'trash' ? null : projectOpenRoute(project.id);
 	}
 
 	function onProjectCreated(project: Project): void {
@@ -310,6 +407,13 @@
 					</div>
 				{/if}
 
+				{#if lastTrashed}
+					<div class="page__notice motion-rise-sm" role="status">
+						<span>“{lastTrashed.title}” moved to Trash.</span>
+						<button type="button" onclick={() => restoreFromTrash(lastTrashed!)}>Undo</button>
+					</div>
+				{/if}
+
 				{#if loadState === 'loading'}
 					<p class="page__summary" role="status">Loading your projects</p>
 					<div class="page__loading" aria-hidden="true"></div>
@@ -328,9 +432,10 @@
 						{/snippet}
 					</EmptyState>
 				{:else}
+					<!-- Describes the working library; the shelves carry their own counts. -->
 					<p class="page__summary">
-						{projects.length}
-						{projects.length === 1 ? 'project' : 'projects'}
+						{counts.all}
+						{counts.all === 1 ? 'project' : 'projects'}
 					</p>
 					{#if !isNarrowed}
 						<RecentProjects projects={recent} href={(project) => projectOpenRoute(project.id)} />
@@ -342,7 +447,7 @@
 								{isNarrowed ? 'Results' : 'All projects'}
 							</h2>
 
-							<div class="filters" role="group" aria-label="Filter by status">
+							<div class="filters" role="group" aria-label="Filter projects">
 								{#each PROJECT_FILTERS as option (option)}
 									<button
 										type="button"
@@ -372,6 +477,12 @@
 								<span>
 									{#if isSearching}
 										No projects match “{query}”.
+									{:else if filter === 'trash'}
+										The trash is empty.
+									{:else if filter === 'archived'}
+										Nothing is archived.
+									{:else if filter === 'all'}
+										Everything here is archived or in the trash.
 									{:else}
 										Nothing here is {PROJECT_FILTER_LABELS[filter].toLowerCase()} yet.
 									{/if}
@@ -382,11 +493,7 @@
 								</button>
 							</div>
 						{:else}
-							<ProjectGrid
-								projects={matches}
-								href={(project) => projectOpenRoute(project.id)}
-								actions={actionsFor}
-							/>
+							<ProjectGrid projects={matches} href={cardHref} actions={actionsFor} />
 						{/if}
 					</section>
 				{/if}

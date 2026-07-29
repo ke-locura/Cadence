@@ -1,11 +1,13 @@
 <script lang="ts">
 	import type { ResolvedPathname } from '$app/types';
+	import Pin from '@lucide/svelte/icons/pin';
 	import Card from '$lib/components/ui/Card.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import ProjectCardMenu from './ProjectCardMenu.svelte';
 	import type { ProjectCardAction } from './card-actions';
 	import { statusMeta, type Project } from '$lib/project/types';
 	import {
+		isPinned,
 		projectEditedLabel,
 		projectFormatLabel,
 		projectProgressLabel,
@@ -15,8 +17,12 @@
 
 	interface Props {
 		project: Project;
-		/** Where the card opens. A real href, so Enter, middle-click and back all work. */
-		href: ResolvedPathname;
+		/**
+		 * Where the card opens. A real href, so Enter, middle-click and back all
+		 * work. Null for trashed projects, which must be restored before they
+		 * open: a card in the trash is a record, not a door.
+		 */
+		href: ResolvedPathname | null;
 		/** Only the actions that are actually supported; an empty list hides the menu. */
 		actions?: ProjectCardAction[];
 		/** Position in the grid, used to stagger entry. */
@@ -26,6 +32,7 @@
 	let { project, href, actions = [], index = 0 }: Props = $props();
 
 	const status = $derived(statusMeta[project.status]);
+	const pinned = $derived(isPinned(project));
 	const typeLabel = $derived(projectTypeLabel(project));
 	/**
 	 * The format only earns a line when it says something the type badge does
@@ -56,7 +63,17 @@
 		<div class="pcard__head">
 			<div class="pcard__heading">
 				<h3 class="pcard__title">
-					<a class="pcard__open" data-testid="project-card-open" {href}>{project.title}</a>
+					{#if href}
+						<a class="pcard__open" data-testid="project-card-open" {href}>{project.title}</a>
+					{:else}
+						<span class="pcard__name">{project.title}</span>
+					{/if}
+					{#if pinned}
+						<span class="pcard__pin" title="Pinned">
+							<Pin size={13} aria-hidden="true" />
+							<span class="sr-only">Pinned</span>
+						</span>
+					{/if}
 				</h3>
 				{#if showsFormat}
 					<p class="pcard__format">{formatLabel}</p>
@@ -110,10 +127,27 @@
 	}
 
 	.pcard__title {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-2);
 		font-size: 1.125rem;
 		font-weight: var(--weight-semibold);
 		letter-spacing: -0.04em;
 		min-width: 0;
+	}
+
+	.pcard__name {
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: var(--color-text-primary);
+	}
+
+	.pcard__pin {
+		flex-shrink: 0;
+		display: inline-flex;
+		align-self: center;
+		color: var(--color-accent-bright);
 	}
 
 	/* Stretches the open link across the whole card so the entire surface is

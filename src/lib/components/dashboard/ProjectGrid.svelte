@@ -6,7 +6,8 @@
 
 	interface Props {
 		projects: Project[];
-		href: (project: Project) => ResolvedPathname;
+		/** Null for projects that must not open from here, such as trashed ones. */
+		href: (project: Project) => ResolvedPathname | null;
 		actions?: (project: Project) => ProjectCardAction[];
 	}
 

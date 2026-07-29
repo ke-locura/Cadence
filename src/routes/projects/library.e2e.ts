@@ -86,7 +86,7 @@ test('status filters narrow the grid and report honest counts', async ({ page })
 	await createProject(page, 'Signal Fire');
 	await createProject(page, 'Harbour Lights');
 
-	const filters = page.getByRole('group', { name: 'Filter by status' });
+	const filters = page.getByRole('group', { name: 'Filter projects' });
 	await expect(filters.getByRole('button', { name: /^All/ })).toHaveAttribute(
 		'aria-pressed',
 		'true'
@@ -152,12 +152,13 @@ test('the card actions menu opens, moves and dismisses from the keyboard', async
 
 	const menu = page.getByRole('menu', { name: 'Actions for Signal Fire' });
 	await expect(menu).toBeVisible();
-	await expect(menu.getByRole('menuitem', { name: 'Rename' })).toBeFocused();
+	await expect(menu.getByRole('menuitem', { name: 'Pin', exact: true })).toBeFocused();
 	await page.keyboard.press('ArrowDown');
-	await expect(menu.getByRole('menuitem', { name: 'Duplicate' })).toBeFocused();
+	await expect(menu.getByRole('menuitem', { name: 'Rename' })).toBeFocused();
 
-	// No trash exists, so no action claims one.
-	await expect(menu.getByRole('menuitem', { name: /trash/i })).toHaveCount(0);
+	// The reversible step is offered here; the irreversible one only in the trash.
+	await expect(menu.getByRole('menuitem', { name: 'Move to Trash' })).toBeVisible();
+	await expect(menu.getByRole('menuitem', { name: 'Delete permanently' })).toHaveCount(0);
 
 	await page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
@@ -192,6 +193,116 @@ test('duplicating a project leaves the original in place', async ({ page }) => {
 	await expect(cards(page)).toHaveCount(2);
 	await expect(openLink(page, 'Signal Fire')).toBeVisible();
 	await expect(openLink(page, 'Signal Fire Copy')).toBeVisible();
+});
+
+async function runCardAction(page: Page, title: string, action: string | RegExp): Promise<void> {
+	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await page.getByRole('menuitem', { name: action }).click();
+}
+
+test('pinning floats a project to the front of the grid and marks the card', async ({ page }) => {
+	await openEmptyLibrary(page);
+	await createProject(page, 'Older Story');
+	await createProject(page, 'Newer Story');
+
+	// Newest first by default, so the pin has to overturn the order to show.
+	await expect(cards(page).first()).toContainText('Newer Story');
+
+	await runCardAction(page, 'Older Story', 'Pin');
+	await expect(cards(page).first()).toContainText('Older Story');
+	await expect(card(page, 'Older Story').getByText('Pinned')).toBeAttached();
+
+	await runCardAction(page, 'Older Story', 'Unpin');
+	await expect(cards(page).first()).toContainText('Newer Story');
+});
+
+test('archiving shelves a project without touching its data', async ({ page }) => {
+	await openEmptyLibrary(page);
+	await createProject(page, 'Signal Fire');
+	await createProject(page, 'Harbour Lights');
+
+	await runCardAction(page, 'Signal Fire', 'Archive');
+	await expect(cards(page)).toHaveCount(1);
+
+	const filters = page.getByRole('group', { name: 'Filter projects' });
+	await expect(filters.getByRole('button', { name: /^Archived/ })).toContainText('1');
+	await filters.getByRole('button', { name: /^Archived/ }).click();
+	await expect(openLink(page, 'Signal Fire')).toBeVisible();
+
+	// An archived screenplay still opens; it is shelved, not locked away.
+	await openLink(page, 'Signal Fire').click();
+	await expect(page.getByRole('textbox', { name: 'Project title' })).toHaveValue('Signal Fire');
+	await page.goBack();
+
+	// The filter resets with the page, so return to the shelf before acting on it.
+	await page
+		.getByRole('group', { name: 'Filter projects' })
+		.getByRole('button', { name: /^Archived/ })
+		.click();
+	await runCardAction(page, 'Signal Fire', 'Unarchive');
+	await expect(page.getByText('Nothing is archived.')).toBeVisible();
+	await page.getByRole('button', { name: 'Show all' }).click();
+	await expect(cards(page)).toHaveCount(2);
+});
+
+test('a trashed project can be restored from the undo notice', async ({ page }) => {
+	await openEmptyLibrary(page);
+	await createProject(page, 'Signal Fire');
+
+	await runCardAction(page, 'Signal Fire', 'Move to Trash');
+	await expect(page.getByText('“Signal Fire” moved to Trash.')).toBeVisible();
+	await expect(cards(page)).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(openLink(page, 'Signal Fire')).toBeVisible();
+});
+
+test('the trash holds a project as a record, not a door, until it is restored', async ({
+	page
+}) => {
+	await openEmptyLibrary(page);
+	await createProject(page, 'Signal Fire');
+
+	await runCardAction(page, 'Signal Fire', 'Move to Trash');
+	const filters = page.getByRole('group', { name: 'Filter projects' });
+	await expect(filters.getByRole('button', { name: /^Trash/ })).toContainText('1');
+	await filters.getByRole('button', { name: /^Trash/ }).click();
+
+	// The card is visible but not openable: no link, restore first.
+	const trashedCard = cards(page).filter({ hasText: 'Signal Fire' });
+	await expect(trashedCard).toHaveCount(1);
+	await expect(trashedCard.getByRole('link')).toHaveCount(0);
+
+	await runCardAction(page, 'Signal Fire', 'Restore');
+	await expect(page.getByText('The trash is empty.')).toBeVisible();
+	await page.getByRole('button', { name: 'Show all' }).click();
+	await expect(openLink(page, 'Signal Fire')).toBeVisible();
+});
+
+test('permanent deletion is only offered from the trash, and keeps its word', async ({ page }) => {
+	await openEmptyLibrary(page);
+	await createProject(page, 'Signal Fire');
+	await createProject(page, 'Harbour Lights');
+
+	await runCardAction(page, 'Signal Fire', 'Move to Trash');
+	await page
+		.getByRole('group', { name: 'Filter projects' })
+		.getByRole('button', { name: /^Trash/ })
+		.click();
+
+	await runCardAction(page, 'Signal Fire', 'Delete permanently');
+	const dialog = page.getByRole('dialog', { name: 'Delete this project?' });
+	await dialog.getByRole('button', { name: 'Delete permanently' }).click();
+
+	await expect(page.getByText('The trash is empty.')).toBeVisible();
+	await page.getByRole('button', { name: 'Show all' }).click();
+	await expect(cards(page)).toHaveCount(1);
+	await expect(openLink(page, 'Harbour Lights')).toBeVisible();
+
+	// Gone means gone: a reload shows the same single survivor.
+	await page.reload();
+	await expect(cards(page)).toHaveCount(1);
+	await expect(openLink(page, 'Harbour Lights')).toBeVisible();
 });
 
 test('a corrupt project row is skipped without hiding the readable ones', async ({ page }) => {
