@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Minimize2 } from '@lucide/svelte';
+	import Minimize2 from '@lucide/svelte/icons/minimize-2';
 	import WorkspaceHomeButton from '$lib/components/workspace/WorkspaceHomeButton.svelte';
 	import type { SaveStatus } from '$lib/stores/editor-store.svelte';
 

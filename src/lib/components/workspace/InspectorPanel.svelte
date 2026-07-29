@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { X } from '@lucide/svelte';
+	import X from '@lucide/svelte/icons/x';
 	import OutlinePanel from './OutlinePanel.svelte';
 	import SceneInspector from './SceneInspector.svelte';
 	import CharacterInspector from './CharacterInspector.svelte';

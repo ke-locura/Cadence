@@ -1,23 +1,21 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { projectOpenRoute } from '$lib/navigation/routes';
-	import {
-		Undo2,
-		Redo2,
-		Search,
-		ZoomIn,
-		ZoomOut,
-		RotateCcw,
-		Maximize2,
-		PanelRight,
-		Download,
-		Upload,
-		Keyboard,
-		Eye,
-		Save,
-		ChevronDown,
-		FileDown
-	} from '@lucide/svelte';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import Redo2 from '@lucide/svelte/icons/redo-2';
+	import Search from '@lucide/svelte/icons/search';
+	import ZoomIn from '@lucide/svelte/icons/zoom-in';
+	import ZoomOut from '@lucide/svelte/icons/zoom-out';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Maximize2 from '@lucide/svelte/icons/maximize-2';
+	import PanelRight from '@lucide/svelte/icons/panel-right';
+	import Download from '@lucide/svelte/icons/download';
+	import Upload from '@lucide/svelte/icons/upload';
+	import Keyboard from '@lucide/svelte/icons/keyboard';
+	import Eye from '@lucide/svelte/icons/eye';
+	import Save from '@lucide/svelte/icons/save';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import FileDown from '@lucide/svelte/icons/file-down';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import CadenceImportPreviewDialog from '$lib/components/project/CadenceImportPreviewDialog.svelte';
 	import { elementLabel, TOOLBAR_ELEMENT_COMMANDS } from '$lib/screenplay';

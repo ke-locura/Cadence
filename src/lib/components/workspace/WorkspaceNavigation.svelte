@@ -1,15 +1,13 @@
 <script lang="ts">
-	import {
-		FileText,
-		ListTree,
-		Users,
-		MapPin,
-		StickyNote,
-		History,
-		BarChart3,
-		Timer,
-		Settings
-	} from '@lucide/svelte';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import ListTree from '@lucide/svelte/icons/list-tree';
+	import Users from '@lucide/svelte/icons/users';
+	import MapPin from '@lucide/svelte/icons/map-pin';
+	import StickyNote from '@lucide/svelte/icons/sticky-note';
+	import History from '@lucide/svelte/icons/history';
+	import ChartColumn from '@lucide/svelte/icons/chart-column';
+	import Timer from '@lucide/svelte/icons/timer';
+	import Settings from '@lucide/svelte/icons/settings';
 	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 	import WorkspaceHomeButton from './WorkspaceHomeButton.svelte';
 	import type { WorkspaceState, WorkspaceView } from '$lib/stores/workspace-store.svelte';
@@ -35,7 +33,7 @@
 		{ view: 'locations', label: 'Locations', icon: MapPin },
 		{ view: 'notes', label: 'Notes', icon: StickyNote },
 		{ view: 'history', label: 'History', icon: History },
-		{ view: 'statistics', label: 'Statistics', icon: BarChart3 },
+		{ view: 'statistics', label: 'Statistics', icon: ChartColumn },
 		{ view: 'runtime', label: 'Runtime', icon: Timer }
 	];
 

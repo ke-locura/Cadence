@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Menu, Check, Loader2, CircleAlert, Circle } from '@lucide/svelte';
+	import Menu from '@lucide/svelte/icons/menu';
+	import Check from '@lucide/svelte/icons/check';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import Circle from '@lucide/svelte/icons/circle';
 	import WorkspaceHomeButton from './WorkspaceHomeButton.svelte';
 	import ThemeToggle from '$lib/components/ui/ThemeToggle.svelte';
 	import type { EditorSession, SaveStatus } from '$lib/stores/editor-store.svelte';
@@ -87,7 +91,7 @@
 				{#if session.saveStatus === 'saved'}
 					<Check size={15} aria-hidden="true" />
 				{:else if session.saveStatus === 'saving'}
-					<Loader2 size={15} class="spin" aria-hidden="true" />
+					<LoaderCircle size={15} class="spin" aria-hidden="true" />
 				{:else if session.saveStatus === 'error'}
 					<CircleAlert size={15} aria-hidden="true" />
 				{:else}

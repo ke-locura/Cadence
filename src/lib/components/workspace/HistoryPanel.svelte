@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Camera, Pencil, RotateCcw, Trash2 } from '@lucide/svelte';
+	import Camera from '@lucide/svelte/icons/camera';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { snapshotsRepo, type Snapshot } from '$lib/db';
 	import { relativeTime } from '$lib/project/types';
 	import {

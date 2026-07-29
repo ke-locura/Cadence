@@ -1,18 +1,16 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import {
-		ArrowDown,
-		ArrowUp,
-		ChevronDown,
-		ChevronRight,
-		Copy,
-		List,
-		MoreHorizontal,
-		Plus,
-		RotateCcw,
-		Search,
-		Trash2
-	} from '@lucide/svelte';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Copy from '@lucide/svelte/icons/copy';
+	import List from '@lucide/svelte/icons/list';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Search from '@lucide/svelte/icons/search';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Button from '$lib/components/ui/Button.svelte';
 	import DraftScenePreviewDialog from './DraftScenePreviewDialog.svelte';
 	import {
@@ -625,7 +623,7 @@
 									aria-expanded={moreOpen}
 									onclick={toggleMore}
 								>
-									<MoreHorizontal size={18} aria-hidden="true" />
+									<Ellipsis size={18} aria-hidden="true" />
 									<span>More</span>
 								</button>
 								{#if moreOpen}

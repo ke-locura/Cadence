@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { ChevronUp, ChevronDown, X } from '@lucide/svelte';
+	import ChevronUp from '@lucide/svelte/icons/chevron-up';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import X from '@lucide/svelte/icons/x';
 	import type { EditorSession } from '$lib/stores/editor-store.svelte';
 
 	interface Props {

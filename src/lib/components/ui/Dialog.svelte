@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { X } from '@lucide/svelte';
+	import X from '@lucide/svelte/icons/x';
 	import WorkspaceHomeButton from '$lib/components/workspace/WorkspaceHomeButton.svelte';
 	import Wordmark from '$lib/components/brand/Wordmark.svelte';
 

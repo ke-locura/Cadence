@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { Check, MessageSquarePlus, RotateCcw, Trash2 } from '@lucide/svelte';
+	import Check from '@lucide/svelte/icons/check';
+	import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { commentsRepo, notesRepo, type ScriptComment } from '$lib/db';
 	import { relativeTime } from '$lib/project/types';
 	import { SCRIPT_COMMENT_BODY_MAX_LENGTH, type ScriptCommentStatus } from '$lib/comments/types';

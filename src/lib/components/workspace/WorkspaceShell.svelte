@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { X } from '@lucide/svelte';
+	import X from '@lucide/svelte/icons/x';
 	import WorkspaceNavigation from './WorkspaceNavigation.svelte';
 	import WorkspaceTopbar from './WorkspaceTopbar.svelte';
 	import WorkspaceStatusBar from './WorkspaceStatusBar.svelte';

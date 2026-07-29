@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { MoreHorizontal } from '@lucide/svelte';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import type { ProjectCardAction } from './card-actions';
 
 	interface Props {
@@ -92,7 +92,7 @@
 			onclick={() => (open ? closeMenu() : openMenu())}
 			onkeydown={onTriggerKeydown}
 		>
-			<MoreHorizontal size={16} aria-hidden="true" />
+			<Ellipsis size={16} aria-hidden="true" />
 		</button>
 
 		{#if open}
