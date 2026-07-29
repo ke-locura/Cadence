@@ -55,6 +55,14 @@ function textDrawCount(page: PDFPage): number {
 }
 
 describe('long screenplay export regression', () => {
+	/**
+	 * Embedding Unifont means pdf-lib subsets a very large font, which takes
+	 * around 14 seconds of genuine work on its own. Under full-suite
+	 * parallelism that same work contends for cores and can cross 30 seconds,
+	 * so the deadline is set well clear of the load case. It is a ceiling
+	 * against a hang, not a performance assertion; the performance suite owns
+	 * those.
+	 */
 	it('embeds the licensed Unicode fallback for non-Latin screenplay text', async () => {
 		stubFontFetch(unifontBytes);
 		expect(screenplayRequiresUnicodeFont(rtlDocument)).toBe(true);
@@ -69,7 +77,7 @@ describe('long screenplay export regression', () => {
 		expect(blob.size).toBeGreaterThan(1_000);
 		expect(pdf.getPageCount()).toBe(pagination.pageCount);
 		expect(pdf.getPageCount()).toBeGreaterThan(0);
-	}, 30_000);
+	}, 120_000);
 
 	it('paginates every source line in deterministic order without clipping', () => {
 		const pagination = paginateDocument(longExportScreenplay);
