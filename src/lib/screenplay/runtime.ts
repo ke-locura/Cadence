@@ -1,7 +1,7 @@
 import { deriveScenes } from './derive';
 import { isDialogue } from './guards';
 import { estimateElementPages, estimatePageCount } from './pagination';
-import { countWords } from './statistics';
+import { countWords } from './words';
 import type { ScreenplayElement, ScriptDocument } from './types';
 
 /**

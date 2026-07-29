@@ -191,6 +191,13 @@
 	}
 }
 
+/* One full revolution; border lights and loaders share it. */
+@keyframes cadence-orbit {
+	to {
+		transform: rotate(1turn);
+	}
+}
+
 @keyframes cadence-pulse-ring {
 	0% {
 		opacity: 0.55;
@@ -250,9 +257,11 @@
 		--motion-distance-lg: 0px;
 	}
 
-	/* Ambient drift is the one thing that must stop outright rather than run at
-	   1ms, which would read as a flicker. */
+	/* Ambient and decorative motion must stop outright rather than run at 1ms,
+	   which would read as a flicker. Descendants included: illustrations build
+	   their moving parts from child elements, not only pseudo-elements. */
 	.motion-ambient,
+	.motion-ambient *,
 	.motion-ambient::before,
 	.motion-ambient::after {
 		animation: none !important;

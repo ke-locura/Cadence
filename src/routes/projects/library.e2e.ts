@@ -43,7 +43,7 @@ async function createProject(page: Page, title: string): Promise<void> {
 test('shows an empty state with a way out of it', async ({ page }) => {
 	await openEmptyLibrary(page);
 
-	await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Start your next screenplay.' })).toBeVisible();
 	await expect(page.getByText('saved on this device')).toBeVisible();
 	// The empty state offers the action that resolves it, not a dead end.
 	await expect(page.getByRole('button', { name: 'New project' }).first()).toBeEnabled();

@@ -16,6 +16,10 @@
 	import { listStoredProjects } from '$lib/stores/project-store';
 	import { activeProjects, recentProjects, sortByRecency } from '$lib/project/library';
 	import { relativeTime, statusMeta, type Project } from '$lib/project/types';
+	import { sessionsRepo } from '$lib/db';
+	import type { WritingPulse } from '$lib/db/repositories/sessions';
+	import AnimatedNumber from '$lib/components/ui/AnimatedNumber.svelte';
+	import WritingPageIllustration from '$lib/components/motion/WritingPageIllustration.svelte';
 	import { logInternalError, storageFailureMessage } from '$lib/util/logging';
 
 	type LoadState = 'loading' | 'ready' | 'error';
@@ -23,6 +27,7 @@
 	let loadState = $state<LoadState>('loading');
 	let loadError = $state('');
 	let projects = $state<Project[]>([]);
+	let pulse = $state<WritingPulse>({ wordsToday: 0, activeMsToday: 0, streakDays: 0 });
 
 	async function loadHome(): Promise<void> {
 		loadState = 'loading';
@@ -30,11 +35,14 @@
 		try {
 			// Home is the working desk: what is archived or in the trash has been
 			// deliberately set aside and does not greet the writer here.
+			const [stored, writingPulse] = await Promise.all([
+				listStoredProjects(),
+				sessionsRepo.computeWritingPulse()
+			]);
 			projects = sortByRecency(
-				activeProjects(await listStoredProjects()).filter(
-					(project) => project.projectType === 'screenplay'
-				)
+				activeProjects(stored).filter((project) => project.projectType === 'screenplay')
 			);
+			pulse = writingPulse;
 			loadState = 'ready';
 		} catch (error) {
 			logInternalError('dashboard-load', error);
@@ -42,6 +50,10 @@
 			loadState = 'error';
 		}
 	}
+
+	/** Real recorded writing only; a desk with no sessions shows no pulse. */
+	const hasPulse = $derived(pulse.wordsToday > 0 || pulse.streakDays > 0);
+	const activeMinutesToday = $derived(Math.round(pulse.activeMsToday / 60000));
 
 	onMount(loadHome);
 
@@ -161,21 +173,46 @@
 					</section>
 
 					<section class="stats motion-rise" style="--motion-index:3" aria-label="Writing overview">
+						{#if hasPulse}
+							<!-- Recorded sessions only: a desk that has not written shows no pulse. -->
+							<div class="stat stat--pulse">
+								<span class="stat__label">Today</span>
+								<strong class="stat__value">
+									<AnimatedNumber value={pulse.wordsToday} />
+									<small>words</small>
+								</strong>
+								{#if activeMinutesToday > 0}
+									<span class="stat__detail">{activeMinutesToday}m writing</span>
+								{/if}
+							</div>
+							{#if pulse.streakDays > 0}
+								<div class="stat stat--pulse">
+									<span class="stat__label">Streak</span>
+									<strong class="stat__value">
+										<AnimatedNumber value={pulse.streakDays} />
+										<small>{pulse.streakDays === 1 ? 'day' : 'days'}</small>
+									</strong>
+									<span class="stat__detail">of consecutive writing</span>
+								</div>
+							{/if}
+						{/if}
 						<div class="stat">
 							<span class="stat__label">Projects</span>
-							<strong class="stat__value">{totals.projects}</strong>
+							<strong class="stat__value"><AnimatedNumber value={totals.projects} /></strong>
 						</div>
 						<div class="stat">
 							<span class="stat__label">Pages written</span>
-							<strong class="stat__value">{totals.pages}</strong>
+							<strong class="stat__value"><AnimatedNumber value={totals.pages} /></strong>
 						</div>
 						<div class="stat">
 							<span class="stat__label">Screen time</span>
-							<strong class="stat__value">{totals.minutes}<small>min</small></strong>
+							<strong class="stat__value">
+								<AnimatedNumber value={totals.minutes} /><small>min</small>
+							</strong>
 						</div>
 						<div class="stat">
 							<span class="stat__label">In revision</span>
-							<strong class="stat__value">{totals.inRevision}</strong>
+							<strong class="stat__value"><AnimatedNumber value={totals.inRevision} /></strong>
 						</div>
 					</section>
 
@@ -202,12 +239,12 @@
 					{/if}
 				{:else}
 					<section class="empty motion-rise" style="--motion-index:2">
-						<span class="empty__pulse" aria-hidden="true"></span>
+						<WritingPageIllustration />
 						<div class="empty__body">
-							<h2>Your desk is clear</h2>
+							<h2>Start your next screenplay.</h2>
 							<p>
-								Nothing written yet. Start a screenplay and it will live here, saved locally on this
-								device.
+								FADE IN on a blank page. Everything you write lives here, on this device, from the
+								first slugline to the shooting draft.
 							</p>
 						</div>
 						<a class="empty__action" href={newScreenplayRoute()}>
@@ -267,7 +304,9 @@
 
 	.hero__title {
 		margin-top: var(--space-3);
-		font-size: var(--text-3xl);
+		font-size: var(--text-display);
+		line-height: 1.02;
+		letter-spacing: -0.055em;
 	}
 
 	/* The wordmark inherits the heading's size, so the hero reads as one line of
@@ -543,6 +582,27 @@
 		background: var(--color-surface-2);
 	}
 
+	/* Today and streak carry the writer's own effort, so they carry the accent. */
+	.stat--pulse {
+		background:
+			radial-gradient(
+				130% 120% at 0% 0%,
+				color-mix(in srgb, var(--color-accent) 13%, transparent),
+				transparent 62%
+			),
+			var(--color-surface-1);
+	}
+
+	.stat--pulse .stat__label {
+		color: var(--color-accent-bright);
+		font-weight: var(--weight-semibold);
+	}
+
+	.stat__detail {
+		font-size: 0.6875rem;
+		color: var(--color-text-muted);
+	}
+
 	.stat__label {
 		font-size: var(--text-xs);
 		color: var(--color-text-muted);
@@ -634,42 +694,28 @@
 	.empty {
 		position: relative;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-5);
-		padding: var(--space-8) var(--space-6);
-		border: 1px dashed var(--color-border-default);
+		gap: var(--space-6) var(--space-8);
+		padding: var(--space-8) var(--space-8);
+		border: 1px solid var(--color-border-subtle);
 		border-radius: var(--radius-2xl);
 		background: var(--color-surface-1);
-	}
-
-	/* A slow expanding ring: the empty state is waiting, not broken. */
-	.empty__pulse {
-		position: relative;
-		flex: none;
-		width: 14px;
-		height: 14px;
-		border-radius: 50%;
-		background: var(--color-accent);
-	}
-
-	.empty__pulse::after {
-		content: '';
-		position: absolute;
-		inset: -6px;
-		border-radius: 50%;
-		border: 2px solid var(--color-accent);
-		animation: cadence-pulse-ring 2.6s var(--motion-ease-standard) infinite;
+		box-shadow: var(--elevation-1), var(--sheen);
+		overflow: hidden;
 	}
 
 	.empty__body h2 {
-		font-size: var(--text-lg);
+		font-size: var(--text-xl);
+		letter-spacing: -0.04em;
 	}
 
 	.empty__body p {
 		max-width: 44ch;
-		margin-top: var(--space-2);
-		font-size: var(--text-sm);
-		line-height: 1.6;
+		margin-top: var(--space-3);
+		font-size: var(--text-base);
+		line-height: 1.65;
+		color: var(--color-text-secondary);
 	}
 
 	.empty__action {

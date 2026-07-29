@@ -31,6 +31,8 @@
 </div>
 
 <style>
+	/* The controls arrive after the chrome has gone, so entering focus reads as
+	   the room emptying and one quiet control remaining, not as a swap. */
 	.focus-controls {
 		position: fixed;
 		top: var(--space-4);
@@ -39,6 +41,21 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
+		animation: focus-controls-enter var(--motion-duration-panel) var(--motion-ease-enter) backwards;
+		animation-delay: var(--motion-duration-fast);
+		transition: opacity var(--motion-duration-standard) var(--motion-ease-standard);
+	}
+
+	@keyframes focus-controls-enter {
+		from {
+			opacity: 0;
+			transform: translateY(calc(-1 * var(--motion-distance-sm)));
+		}
+	}
+
+	/* Until the writer reaches for them, the controls recede. */
+	.focus-controls:not(:hover):not(:focus-within) {
+		opacity: 0.55;
 	}
 
 	.focus-status {

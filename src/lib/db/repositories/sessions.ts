@@ -32,6 +32,59 @@ function isSameDay(iso: string, reference: Date): boolean {
 	);
 }
 
+export interface WritingPulse {
+	/** Words added across every project today. */
+	wordsToday: number;
+	/** Active writing time across every project today, in milliseconds. */
+	activeMsToday: number;
+	/**
+	 * Consecutive calendar days with real writing, counting back from today.
+	 * A quiet today does not break the streak until the day is actually over,
+	 * so the count starts from yesterday when today is still blank.
+	 */
+	streakDays: number;
+}
+
+function dayKey(date: Date): string {
+	return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+/**
+ * The whole desk's writing rhythm, across every project. Derived entirely
+ * from recorded sessions: no session rows, no invented numbers.
+ */
+export async function computeWritingPulse(now = new Date()): Promise<WritingPulse> {
+	const sessions = (await getDb().sessions.toArray()).flatMap((session) => {
+		const parsed = writingSessionSchema.safeParse(session);
+		return parsed.success ? [parsed.data] : [];
+	});
+
+	const activeDays = new Set<string>();
+	let wordsToday = 0;
+	let activeMsToday = 0;
+
+	for (const session of sessions) {
+		const wrote = session.wordsAdded > 0 || session.activeMs > 0;
+		if (!wrote) continue;
+		const started = new Date(session.startedAt);
+		activeDays.add(dayKey(started));
+		if (isSameDay(session.startedAt, now)) {
+			wordsToday += session.wordsAdded;
+			activeMsToday += session.activeMs;
+		}
+	}
+
+	let streakDays = 0;
+	const cursor = new Date(now);
+	if (!activeDays.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+	while (activeDays.has(dayKey(cursor))) {
+		streakDays += 1;
+		cursor.setDate(cursor.getDate() - 1);
+	}
+
+	return { wordsToday, activeMsToday, streakDays };
+}
+
 /** Aggregate session figures for the statistics panel. */
 export async function computeSessionTotals(
 	projectId: string,

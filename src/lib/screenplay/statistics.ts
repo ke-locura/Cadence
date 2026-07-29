@@ -1,7 +1,11 @@
 import { collectCharacterUsage } from './characters';
 import { isDialogue, isSceneHeading } from './guards';
 import { estimatePageCount } from './pagination';
+import { estimateRuntime } from './runtime';
+import { countWords } from './words';
 import type { ScriptDocument } from './types';
+
+export { countWords } from './words';
 
 export interface DocumentStatistics {
 	totalWords: number;
@@ -12,13 +16,6 @@ export interface DocumentStatistics {
 	characterCount: number;
 	actionCount: number;
 	estimatedRuntimeMinutes: number;
-}
-
-/** Count whitespace-delimited words in a string. */
-export function countWords(text: string): number {
-	const trimmed = text.trim();
-	if (trimmed.length === 0) return 0;
-	return trimmed.split(/\s+/).length;
 }
 
 /**
@@ -56,8 +53,9 @@ export function computeDocumentStatistics(
 		dialogueCount,
 		characterCount: collectCharacterUsage(document).length,
 		actionCount,
-		// Standard screenplay rule of thumb: roughly one minute of screen time per page.
-		estimatedRuntimeMinutes: pages
+		// The weighted engine's number, so the status bar, the statistics panel
+		// and the library card can never disagree with the runtime panel.
+		estimatedRuntimeMinutes: estimateRuntime(document, pages).minutes
 	};
 }
 

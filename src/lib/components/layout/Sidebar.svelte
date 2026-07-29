@@ -111,10 +111,23 @@
 			color var(--motion-duration-fast) var(--motion-ease-standard);
 	}
 
+	.nav__item :global(svg) {
+		transition: transform var(--motion-duration-standard) var(--motion-ease-spring);
+	}
+
 	.nav__item:hover {
 		background: var(--color-surface-2);
 		color: var(--color-text-primary);
 		transform: translateX(2px);
+	}
+
+	.nav__item:hover :global(svg) {
+		transform: translateX(2px) scale(1.08);
+	}
+
+	.nav__item:active {
+		transform: translateX(2px) scale(0.98);
+		transition-duration: var(--motion-duration-instant);
 	}
 
 	.nav__item.is-active {
@@ -122,6 +135,12 @@
 		color: var(--color-accent-bright);
 	}
 
+	.nav__item.is-active :global(svg) {
+		transform: scale(1.05);
+	}
+
+	/* The indicator arrives when the destination does: it grows from the middle
+	   with a small overshoot, so switching sections visibly answers the click. */
 	.nav__item.is-active::before {
 		content: '';
 		position: absolute;
@@ -132,6 +151,14 @@
 		border-radius: 999px;
 		background: var(--color-accent);
 		box-shadow: 0 0 14px color-mix(in srgb, var(--color-accent) 65%, transparent);
+		animation: nav-indicator var(--motion-duration-panel) var(--motion-ease-spring) backwards;
+	}
+
+	@keyframes nav-indicator {
+		from {
+			transform: scaleY(0.2);
+			opacity: 0;
+		}
 	}
 
 	.sidebar__footer {

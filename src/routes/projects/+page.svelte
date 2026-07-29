@@ -424,8 +424,8 @@
 					</div>
 				{:else if projects.length === 0}
 					<EmptyState
-						title="No projects yet"
-						copy="Start a screenplay and it will appear here, saved on this device."
+						title="Start your next screenplay."
+						copy="Every draft lives here, saved on this device, from the first slugline to the shooting draft."
 					>
 						{#snippet action()}
 							<Button size="md" onclick={() => (showCreate = true)}>New project</Button>

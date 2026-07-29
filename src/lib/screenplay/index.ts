@@ -12,6 +12,7 @@ export * from './pagination';
 export * from './layout-style';
 export * from './pdf-options';
 export * from './statistics';
+export * from './insights';
 export * from './runtime';
 export * from './derive';
 export * from './suggestions';

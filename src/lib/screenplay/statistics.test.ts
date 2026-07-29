@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeDocumentStatistics, countWords } from './statistics';
 import { estimatePageCount } from './pagination';
+import { estimateRuntime } from './runtime';
 import { shortScreenplay } from './fixtures';
 import { createAction, createSceneHeading, createScriptDocument } from './factories';
 
@@ -19,6 +20,18 @@ describe('computeDocumentStatistics', () => {
 		expect(stats.characterCount).toBe(1);
 		expect(stats.totalWords).toBeGreaterThan(0);
 		expect(stats.pages).toBeGreaterThanOrEqual(1);
+	});
+
+	/**
+	 * The summary once used one-minute-per-page while the runtime panel used
+	 * the weighted engine, so a writer saw two different running times for the
+	 * same script. The summary now quotes the engine, always.
+	 */
+	it('quotes the runtime engine, so no surface can disagree with the runtime panel', () => {
+		const stats = computeDocumentStatistics(shortScreenplay);
+		expect(stats.estimatedRuntimeMinutes).toBe(
+			estimateRuntime(shortScreenplay, stats.pages).minutes
+		);
 	});
 
 	it('updates word count as content is added', () => {
