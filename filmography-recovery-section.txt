@@ -1,0 +1,200 @@
+//#region src/routes/filmography/+page.svelte
+function _page($$renderer, $$props) {
+	$$renderer.component(($$renderer) => {
+		let entries = [];
+		let status = "loading";
+		let errorMessage = "";
+		let addOpen = false;
+		let manualTitle = "";
+		let manualYear = "";
+		let manualKind = "screenplay";
+		let formError = "";
+		async function load() {
+			status = "loading";
+			try {
+				entries = await listFilmography();
+				status = "ready";
+			} catch (error) {
+				logInternalError("filmography", error);
+				errorMessage = storageFailureMessage(error, "Your filmography could not be opened.");
+				status = "error";
+			}
+		}
+		function closeAdd() {
+			addOpen = false;
+			manualTitle = "";
+			manualYear = "";
+			manualKind = "screenplay";
+			formError = "";
+		}
+		async function submitManual() {
+			const trimmedYear = manualYear.trim();
+			const parsed = manualFilmographyInputSchema.safeParse({
+				title: manualTitle,
+				year: trimmedYear.length === 0 ? null : Number(trimmedYear),
+				kind: manualKind
+			});
+			if (!parsed.success) {
+				formError = parsed.error.issues[0]?.message ?? "Check the details and try again.";
+				return;
+			}
+			try {
+				await addManualEntry(parsed.data);
+				closeAdd();
+				await load();
+			} catch (error) {
+				logInternalError("filmography", error);
+				formError = storageFailureMessage(error, "That entry could not be saved.");
+			}
+		}
+		let $$settled = true;
+		let $$inner_renderer;
+		function $$render_inner($$renderer) {
+			head("1vwwp3n", $$renderer, ($$renderer) => {
+				$$renderer.title(($$renderer) => {
+					$$renderer.push(`<title>Filmography · Cadence</title>`);
+				});
+			});
+			{
+				function sidebar($$renderer, { close }) {
+					Sidebar($$renderer, { onNavigate: close });
+				}
+				function children($$renderer, { openMenu }) {
+					Topbar($$renderer, {
+						title: "Filmography",
+						onMenu: openMenu
+					});
+					$$renderer.push(`<!----> <div class="filmography svelte-1vwwp3n"><header class="filmography__head svelte-1vwwp3n"><div><h1 class="filmography__title svelte-1vwwp3n">Filmography</h1> <p class="filmography__lede svelte-1vwwp3n">Work you have finished, in Cadence and before it.</p></div> `);
+					Button($$renderer, {
+						variant: "secondary",
+						onclick: () => addOpen = true,
+						children: ($$renderer) => {
+							$$renderer.push(`<!---->Add earlier work`);
+						},
+						$$slots: { default: true }
+					});
+					$$renderer.push(`<!----></header> `);
+					if (status === "loading") {
+						$$renderer.push("<!--[0-->");
+						$$renderer.push(`<p class="filmography__note svelte-1vwwp3n">Opening your filmography.</p>`);
+					} else if (status === "error") {
+						$$renderer.push("<!--[1-->");
+						$$renderer.push(`<p class="filmography__note filmography__note--error svelte-1vwwp3n">${escape_html(errorMessage)}</p>`);
+					} else if (entries.length === 0) {
+						$$renderer.push("<!--[2-->");
+						$$renderer.push(`<p class="filmography__note svelte-1vwwp3n">Nothing here yet. A screenplay joins this shelf when you mark it complete, and work you
+					wrote elsewhere can be added by hand.</p>`);
+					} else {
+						$$renderer.push("<!--[-1-->");
+						$$renderer.push(`<ul class="filmography__grid svelte-1vwwp3n"><!--[-->`);
+						const each_array = ensure_array_like(entries);
+						for (let $$index = 0, $$length = each_array.length; $$index < $$length; $$index++) {
+							let entry = each_array[$$index];
+							$$renderer.push(`<li>`);
+							FilmographyCard($$renderer, {
+								entry,
+								href: entry.projectId ? projectOpenRoute(entry.projectId) : null
+							});
+							$$renderer.push(`<!----></li>`);
+						}
+						$$renderer.push(`<!--]--></ul>`);
+					}
+					$$renderer.push(`<!--]--></div>`);
+				}
+				AppShell($$renderer, {
+					sidebar,
+					children,
+					$$slots: {
+						sidebar: true,
+						default: true
+					}
+				});
+			}
+			$$renderer.push(`<!----> `);
+			if (addOpen) {
+				$$renderer.push("<!--[0-->");
+				{
+					function footer($$renderer) {
+						Button($$renderer, {
+							variant: "ghost",
+							onclick: closeAdd,
+							children: ($$renderer) => {
+								$$renderer.push(`<!---->Cancel`);
+							},
+							$$slots: { default: true }
+						});
+						$$renderer.push(`<!----> `);
+						Button($$renderer, {
+							variant: "primary",
+							onclick: submitManual,
+							children: ($$renderer) => {
+								$$renderer.push(`<!---->Add`);
+							},
+							$$slots: { default: true }
+						});
+						$$renderer.push(`<!---->`);
+					}
+					Dialog($$renderer, {
+						title: "Add earlier work",
+						description: "For screenplays written before Cadence, or elsewhere.",
+						onclose: closeAdd,
+						footer,
+						children: ($$renderer) => {
+							$$renderer.push(`<div class="manual svelte-1vwwp3n">`);
+							Input($$renderer, {
+								label: "Title",
+								maxlength: 160,
+								"data-dialog-initial-focus": true,
+								get value() {
+									return manualTitle;
+								},
+								set value($$value) {
+									manualTitle = $$value;
+									$$settled = false;
+								}
+							});
+							$$renderer.push(`<!----> `);
+							Input($$renderer, {
+								label: "Year",
+								inputmode: "numeric",
+								placeholder: "2019",
+								get value() {
+									return manualYear;
+								},
+								set value($$value) {
+									manualYear = $$value;
+									$$settled = false;
+								}
+							});
+							$$renderer.push(`<!----> <fieldset class="manual__kinds"><legend class="manual__legend svelte-1vwwp3n">Type</legend> <div class="manual__options svelte-1vwwp3n"><!--[-->`);
+							const each_array_1 = ensure_array_like(FILMOGRAPHY_KINDS);
+							for (let $$index_1 = 0, $$length = each_array_1.length; $$index_1 < $$length; $$index_1++) {
+								let kind = each_array_1[$$index_1];
+								$$renderer.push(`<label class="manual__option svelte-1vwwp3n"><input type="radio" name="filmography-kind"${attr("value", kind)}${attr("checked", manualKind === kind, true)}/> <span>${escape_html(FILMOGRAPHY_KIND_LABELS[kind])}</span></label>`);
+							}
+							$$renderer.push(`<!--]--></div></fieldset> `);
+							if (formError) {
+								$$renderer.push("<!--[0-->");
+								$$renderer.push(`<p class="manual__error svelte-1vwwp3n" role="alert">${escape_html(formError)}</p>`);
+							} else $$renderer.push("<!--[-1-->");
+							$$renderer.push(`<!--]--></div>`);
+						},
+						$$slots: {
+							footer: true,
+							default: true
+						}
+					});
+				}
+			} else $$renderer.push("<!--[-1-->");
+			$$renderer.push(`<!--]-->`);
+		}
+		do {
+			$$settled = true;
+			$$inner_renderer = $$renderer.copy();
+			$$render_inner($$inner_renderer);
+		} while (!$$settled);
+		$$renderer.subsume($$inner_renderer);
+	});
+}
+//#endregion
+export { _page as default };
