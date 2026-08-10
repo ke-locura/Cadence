@@ -26,13 +26,18 @@
 </div>
 
 <style>
+	/* An object in the room, not a bordered div: translucent so the ambient light
+	   passes through it, generously rounded, and lifted on a soft indigo shadow
+	   rather than pinned down by a hard outline. */
 	.card {
 		position: relative;
 		isolation: isolate;
 		border: 1px solid var(--color-border-subtle);
-		border-radius: var(--radius-lg);
-		background: var(--color-surface-1);
-		box-shadow: var(--elevation-1), var(--sheen);
+		border-radius: var(--radius-2xl);
+		background: var(--glass-surface);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
+		box-shadow: var(--elevation-2), var(--sheen);
 	}
 
 	.card__content {
@@ -102,9 +107,9 @@
 
 	.card--interactive:hover,
 	.card--interactive:focus-within {
-		transform: translateY(-4px);
-		border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border-default));
-		box-shadow: var(--elevation-3), var(--sheen-strong);
+		transform: translateY(-6px);
+		border-color: color-mix(in srgb, var(--color-indigo-soft) 44%, var(--color-border-default));
+		box-shadow: var(--elevation-4), var(--glow-accent), var(--sheen-strong);
 	}
 
 	.card--interactive:hover .card__bloom,

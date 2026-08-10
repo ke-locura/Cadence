@@ -49,26 +49,32 @@
 </div>
 
 <style>
+	/* The rail should not compete with the page. It is nearly transparent, with
+	   the ambient light passing through it, and earns its separation from a
+	   hairline rather than a slab of surface colour. */
 	.sidebar {
 		display: flex;
 		flex-direction: column;
 		height: 100%;
-		padding: var(--space-6) var(--space-3) var(--space-4);
-		background: color-mix(in srgb, var(--color-surface-1) 92%, var(--color-background));
+		padding: var(--space-8) var(--space-4) var(--space-5);
+		background: color-mix(in srgb, var(--color-surface-1) 42%, transparent);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
 	}
 
 	.sidebar__brand {
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
+		gap: var(--space-2);
 		padding: 0 var(--space-2);
-		margin-bottom: var(--space-10);
+		margin-bottom: var(--space-12);
 		color: inherit;
 	}
 
 	.sidebar__tagline {
-		font-size: 0.6875rem;
-		letter-spacing: 0.06em;
+		padding-left: 2.1em;
+		font-size: 0.625rem;
+		letter-spacing: var(--tracking-label);
 		text-transform: uppercase;
 		color: var(--color-text-muted);
 	}
@@ -78,18 +84,19 @@
 	}
 
 	.sidebar__label {
-		padding: 0 var(--space-3) var(--space-2);
-		font-size: 0.65rem;
+		padding: 0 var(--space-3) var(--space-4);
+		font-size: 0.625rem;
 		font-weight: 650;
-		letter-spacing: 0.12em;
+		letter-spacing: var(--tracking-label);
 		text-transform: uppercase;
 		color: var(--color-text-muted);
+		opacity: 0.7;
 	}
 
 	.nav {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-1);
 	}
 
 	.nav__item {
@@ -98,12 +105,12 @@
 		align-items: center;
 		gap: var(--space-3);
 		width: 100%;
-		min-height: 40px;
-		padding: 0 var(--space-3);
-		border-radius: var(--radius-md);
+		min-height: 44px;
+		padding: 0 var(--space-4);
+		border-radius: var(--radius-full);
 		font-size: 0.875rem;
 		font-weight: 500;
-		color: var(--color-text-secondary);
+		color: var(--color-text-muted);
 		text-align: left;
 		transition:
 			transform var(--motion-duration-fast) var(--motion-ease-enter),
@@ -116,7 +123,7 @@
 	}
 
 	.nav__item:hover {
-		background: var(--color-surface-2);
+		background: color-mix(in srgb, var(--color-surface-2) 70%, transparent);
 		color: var(--color-text-primary);
 		transform: translateX(2px);
 	}
@@ -130,33 +137,45 @@
 		transition-duration: var(--motion-duration-instant);
 	}
 
+	/* Active is a lit pill rather than a filled block: a hairline of indigo, a
+	   breath of its light inside, and the label brought up to full strength. */
 	.nav__item.is-active {
-		background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface-2));
+		background: color-mix(in srgb, var(--color-indigo-core) 26%, transparent);
+		border: 1px solid color-mix(in srgb, var(--color-indigo-soft) 32%, transparent);
+		padding: 0 calc(var(--space-4) - 1px);
 		color: var(--color-accent-bright);
+		box-shadow: var(--glow-accent);
+	}
+
+	/* On paper the same 26% fill turns the pill into a lavender slab, so the
+	   active state is carried by a tint and the ink instead. */
+	:global([data-theme='light']) .nav__item.is-active {
+		background: color-mix(in srgb, var(--color-indigo-core) 9%, transparent);
+		border-color: color-mix(in srgb, var(--color-indigo-core) 22%, transparent);
+		color: var(--color-accent);
 	}
 
 	.nav__item.is-active :global(svg) {
 		transform: scale(1.05);
 	}
 
-	/* The indicator arrives when the destination does: it grows from the middle
-	   with a small overshoot, so switching sections visibly answers the click. */
+	/* The dot arrives when the destination does, so switching sections visibly
+	   answers the click. */
 	.nav__item.is-active::before {
 		content: '';
 		position: absolute;
-		left: -3px;
-		top: 9px;
-		bottom: 9px;
-		width: 3px;
-		border-radius: 999px;
-		background: var(--color-accent);
-		box-shadow: 0 0 14px color-mix(in srgb, var(--color-accent) 65%, transparent);
+		right: var(--space-4);
+		width: 5px;
+		height: 5px;
+		border-radius: 50%;
+		background: var(--color-accent-bright);
+		box-shadow: 0 0 10px var(--color-accent);
 		animation: nav-indicator var(--motion-duration-panel) var(--motion-ease-spring) backwards;
 	}
 
 	@keyframes nav-indicator {
 		from {
-			transform: scaleY(0.2);
+			transform: scale(0.2);
 			opacity: 0;
 		}
 	}

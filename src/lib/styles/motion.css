@@ -191,6 +191,18 @@
 	}
 }
 
+/* A floating object: a long vertical wander with a touch of scale, so the thing
+   reads as suspended rather than sliding. */
+@keyframes cadence-float {
+	0%,
+	100% {
+		transform: translate3d(0, 0, 0) scale(1);
+	}
+	50% {
+		transform: translate3d(-1.5%, 3.5%, 0) scale(1.045);
+	}
+}
+
 /* One full revolution; border lights and loaders share it. */
 @keyframes cadence-orbit {
 	to {

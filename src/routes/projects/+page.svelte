@@ -21,7 +21,6 @@
 		renameProject
 	} from '$lib/stores/project-store';
 	import { projectsRepo } from '$lib/db';
-	import AmbientField from '$lib/components/motion/AmbientField.svelte';
 	import {
 		filterCounts,
 		filterProjects,
@@ -373,10 +372,10 @@
 		/>
 
 		<main class="page">
-			<AmbientField />
 			<div class="page__layer">
 				<header class="page__header">
 					<div class="page__intro">
+						<p class="eyebrow page__eyebrow">Library</p>
 						<h2 class="page__title">Projects</h2>
 						<p class="page__lead">A quiet home for every screenplay in your library.</p>
 					</div>
@@ -434,7 +433,7 @@
 				{:else}
 					<!-- Describes the working library; the shelves carry their own counts. -->
 					<p class="page__summary">
-						{counts.all}
+						<span class="page__summary-figure">{counts.all}</span>
 						{counts.all === 1 ? 'project' : 'projects'}
 					</p>
 					{#if !isNarrowed}
@@ -592,8 +591,8 @@
 		width: 100%;
 		max-width: 1320px;
 		margin: 0 auto;
-		padding: clamp(var(--space-6), 5vw, var(--space-10)) clamp(var(--space-5), 4vw, var(--space-10))
-			var(--space-16);
+		padding: clamp(var(--space-10), 6vw, var(--space-20))
+			clamp(var(--space-5), 4vw, var(--space-12)) var(--space-24);
 		display: flex;
 		flex-direction: column;
 	}
@@ -606,7 +605,7 @@
 		flex: 1;
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-6);
+		gap: var(--space-10);
 	}
 
 	.page__header {
@@ -614,7 +613,8 @@
 		flex-wrap: wrap;
 		align-items: flex-end;
 		justify-content: space-between;
-		gap: var(--space-4);
+		gap: var(--space-6);
+		margin-bottom: var(--space-4);
 	}
 
 	.page__actions {
@@ -623,22 +623,48 @@
 		gap: var(--space-2);
 	}
 
+	.page__eyebrow {
+		margin-bottom: var(--space-4);
+		color: var(--color-accent-bright);
+	}
+
+	/* The library gets the same editorial scale as the desk, so moving between
+	   the two feels like one room rather than two products. */
 	.page__title {
-		font-size: clamp(1.7rem, 3vw, 2.35rem);
+		font-size: clamp(2.5rem, 1.6rem + 4vw, 5rem);
 		font-weight: 620;
-		letter-spacing: -0.05em;
+		line-height: 0.96;
+		letter-spacing: var(--tracking-display);
 	}
 
 	.page__lead {
-		margin-top: var(--space-2);
-		font-size: 0.9375rem;
+		max-width: 40ch;
+		margin-top: var(--space-4);
+		font-size: var(--text-md);
+		line-height: 1.6;
 		color: var(--color-text-secondary);
 	}
 
+	/* The count is a floating readout, not a caption: one large numeral with its
+	   noun set small beside it. */
 	.page__summary {
-		font-size: 0.8125rem;
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-2);
+		margin-top: calc(-1 * var(--space-4));
+		font-size: 0.625rem;
+		font-weight: var(--weight-bold);
+		letter-spacing: var(--tracking-label);
+		text-transform: uppercase;
 		color: var(--color-text-muted);
-		margin-top: calc(-1 * var(--space-3));
+	}
+
+	.page__summary-figure {
+		font-size: var(--text-numeral-sm);
+		font-weight: var(--weight-semibold);
+		letter-spacing: -0.05em;
+		text-transform: none;
+		color: var(--color-text-primary);
 	}
 
 	.page__notice {
@@ -700,10 +726,15 @@
 		gap: var(--space-3);
 	}
 
+	/* Deliberately tiny against the page title. The contrast between a 5rem
+	   headline and a 0.625rem label is the composition doing the work. */
 	.toolbar__heading {
 		margin-right: auto;
-		font-size: var(--text-lg);
-		letter-spacing: -0.035em;
+		font-size: 0.625rem;
+		font-weight: var(--weight-bold);
+		letter-spacing: var(--tracking-label);
+		text-transform: uppercase;
+		color: var(--color-text-muted);
 	}
 
 	.filters {
@@ -711,9 +742,11 @@
 		flex-wrap: wrap;
 		gap: 4px;
 		padding: 4px;
-		border: 1px solid var(--color-border-subtle);
+		border: 1px solid color-mix(in srgb, var(--color-border-subtle) 80%, transparent);
 		border-radius: var(--radius-full);
-		background: var(--color-surface-2);
+		background: var(--glass-surface);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
 	}
 
 	.chip {
@@ -743,9 +776,9 @@
 	}
 
 	.chip.is-active {
-		background: var(--color-surface-1);
-		color: var(--color-text-primary);
-		box-shadow: var(--elevation-1), var(--sheen);
+		background: color-mix(in srgb, var(--color-indigo-core) 42%, transparent);
+		color: var(--color-accent-bright);
+		box-shadow: var(--elevation-1), var(--glow-accent), var(--sheen);
 	}
 
 	.chip__count {

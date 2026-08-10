@@ -11,7 +11,9 @@
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
-	background: var(--color-background);
+	/* Transparent so the workspace shell's indigo floor shows through behind the
+	   page. Repainting --color-background here would flatten it back out. */
+	background: transparent;
 	padding: var(--space-8) var(--space-4) var(--space-16);
 }
 
@@ -30,8 +32,8 @@
 	border: 1px solid var(--color-border-default);
 	border-radius: var(--radius-sm);
 	box-shadow:
-		0 1px 1px rgb(0 0 0 / 18%),
-		0 8px 26px rgb(0 0 0 / 22%);
+		0 1px 1px rgb(6 1 16 / 26%),
+		0 8px 26px rgb(6 1 16 / 30%);
 	padding: var(--sp-pad-top) var(--sp-pad-right) var(--sp-pad-bottom) var(--sp-pad-left);
 	font-family: var(--sp-font);
 	font-size: var(--sp-font-size);
@@ -125,9 +127,11 @@
 	margin-top: var(--sp-line-height);
 	margin-left: var(--sp-note-indent);
 	padding: 0.35em 0.6em;
-	border-left: 3px solid var(--color-accent-muted);
-	background: rgb(146 116 232 / 12%);
-	color: #4a3f63;
+	/* The note sits on the printed page, so it is keyed to the ink of the sheet
+	   rather than the app's theme: indigo on white, at both weights. */
+	border-left: 3px solid rgb(75 0 130 / 55%);
+	background: rgb(75 0 130 / 7%);
+	color: #453a5c;
 	font-style: italic;
 }
 

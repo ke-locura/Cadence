@@ -3,7 +3,6 @@
 	import AppShell from '$lib/components/layout/AppShell.svelte';
 	import Sidebar from '$lib/components/layout/Sidebar.svelte';
 	import Wordmark from '$lib/components/brand/Wordmark.svelte';
-	import AmbientField from '$lib/components/motion/AmbientField.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import ThemeToggle from '$lib/components/ui/ThemeToggle.svelte';
@@ -102,39 +101,61 @@
 		</header>
 
 		<main class="home">
-			<AmbientField />
-
 			<div class="home__inner">
-				<header class="hero motion-rise" style="--motion-index:0">
-					<p class="eyebrow hero__eyebrow">{greeting}</p>
-					<h1 class="hero__title">
-						<span class="sr-only">Home</span>
-						<span aria-hidden="true">Your desk at <Wordmark size="xl" gradient decorative /></span>
-					</h1>
-					<p class="hero__lead">
-						Everything you write stays on this device. Pick up where you left off, or start
-						something new.
-					</p>
-				</header>
+				<header class="hero">
+					<div class="hero__lede motion-rise" style="--motion-index:0">
+						<p class="eyebrow hero__eyebrow">{greeting}</p>
+						<h1 class="hero__title">
+							<span class="sr-only">Home</span>
+							<span aria-hidden="true">
+								Your desk at <Wordmark size="xl" gradient decorative mark={false} />
+							</span>
+						</h1>
+						<p class="hero__lead">
+							Everything you write stays on this device. Pick up where you left off, or start
+							something new.
+						</p>
 
-				<nav class="actions motion-rise" style="--motion-index:1" aria-label="Home actions">
-					<a class="action action--primary" href={newScreenplayRoute()} aria-label="New Screenplay">
-						<span class="action__icon"><Icon name="script" size={20} /></span>
-						<span class="action__body">
-							<strong>New screenplay</strong>
-							<small>Start from a blank page</small>
-						</span>
-						<span class="action__chevron" aria-hidden="true">→</span>
-					</a>
-					<a class="action" href={projectsRoute()} aria-label="Open Projects">
-						<span class="action__icon"><Icon name="projects" size={20} /></span>
-						<span class="action__body">
-							<strong>Open library</strong>
-							<small>Browse every project</small>
-						</span>
-						<span class="action__chevron" aria-hidden="true">→</span>
-					</a>
-				</nav>
+						<nav class="actions" aria-label="Home actions">
+							<a class="pill pill--primary" href={newScreenplayRoute()} aria-label="New Screenplay">
+								<Icon name="script" size={18} />
+								New screenplay
+							</a>
+							<a class="pill" href={projectsRoute()} aria-label="Open Projects">
+								Open library
+								<span class="pill__arrow" aria-hidden="true">→</span>
+							</a>
+						</nav>
+					</div>
+
+					<!-- The floating readouts. Every one is recorded work, never a
+					     placeholder: a desk that has not been written at shows none. -->
+					{#if loadState === 'ready'}
+						<aside class="floaters" aria-label="Writing pulse">
+							{#if hasPulse}
+								<div class="floater floater--pulse motion-rise" style="--motion-index:2">
+									<span class="floater__label">Today</span>
+									<strong class="floater__value">
+										<AnimatedNumber value={pulse.wordsToday} /><small>words</small>
+									</strong>
+									{#if activeMinutesToday > 0}
+										<span class="floater__detail">{activeMinutesToday}m at the desk</span>
+									{/if}
+								</div>
+							{/if}
+							{#if pulse.streakDays > 0}
+								<div class="floater motion-rise" style="--motion-index:3">
+									<span class="floater__label">Streak</span>
+									<strong class="floater__value">
+										<AnimatedNumber value={pulse.streakDays} /><small
+											>{pulse.streakDays === 1 ? 'day' : 'days'}</small
+										>
+									</strong>
+								</div>
+							{/if}
+						</aside>
+					{/if}
+				</header>
 
 				{#if loadState === 'loading'}
 					<div class="skeleton motion-fade" role="status" aria-label="Loading your recent work">
@@ -148,11 +169,11 @@
 						<button type="button" onclick={loadHome}>Retry</button>
 					</div>
 				{:else if continueProject}
-					<section class="continue motion-rise" style="--motion-index:2">
-						<div class="section-head">
-							<h2>Continue writing</h2>
-							<span>{relativeTime(continueProject.updatedAt)}</span>
-						</div>
+					<section class="continue motion-rise" style="--motion-index:4">
+						<p class="eyebrow continue__eyebrow">
+							Continue writing <span>{relativeTime(continueProject.updatedAt)}</span>
+						</p>
+						<h2 class="sr-only">Continue writing</h2>
 						<a
 							class="continue__card"
 							href={projectOpenRoute(continueProject.id)}
@@ -160,10 +181,13 @@
 						>
 							<span class="continue__glow" aria-hidden="true"></span>
 							<span class="continue__body">
-								<span class="continue__status">{statusMeta[continueProject.status].label}</span>
+								<span class="tag tag--accent continue__status">
+									{statusMeta[continueProject.status].label}
+								</span>
 								<strong class="continue__title">{continueProject.title}</strong>
 								<span class="continue__meta">
-									{continueProject.pageCount} pages · {continueProject.estimatedRuntimeMinutes} min
+									<span><b>{continueProject.pageCount}</b> pages</span>
+									<span><b>{continueProject.estimatedRuntimeMinutes}</b> min on screen</span>
 								</span>
 							</span>
 							<span class="continue__cta" aria-hidden="true">
@@ -172,65 +196,48 @@
 						</a>
 					</section>
 
-					<section class="stats motion-rise" style="--motion-index:3" aria-label="Writing overview">
-						{#if hasPulse}
-							<!-- Recorded sessions only: a desk that has not written shows no pulse. -->
-							<div class="stat stat--pulse">
-								<span class="stat__label">Today</span>
-								<strong class="stat__value">
-									<AnimatedNumber value={pulse.wordsToday} />
-									<small>words</small>
-								</strong>
-								{#if activeMinutesToday > 0}
-									<span class="stat__detail">{activeMinutesToday}m writing</span>
-								{/if}
-							</div>
-							{#if pulse.streakDays > 0}
-								<div class="stat stat--pulse">
-									<span class="stat__label">Streak</span>
-									<strong class="stat__value">
-										<AnimatedNumber value={pulse.streakDays} />
-										<small>{pulse.streakDays === 1 ? 'day' : 'days'}</small>
-									</strong>
-									<span class="stat__detail">of consecutive writing</span>
-								</div>
-							{/if}
-						{/if}
+					<!-- The library, read as one line of numerals. No boxes: the figures
+					     are large enough to be their own structure. -->
+					<section class="stats motion-rise" style="--motion-index:5" aria-label="Writing overview">
 						<div class="stat">
-							<span class="stat__label">Projects</span>
-							<strong class="stat__value"><AnimatedNumber value={totals.projects} /></strong>
-						</div>
-						<div class="stat">
-							<span class="stat__label">Pages written</span>
 							<strong class="stat__value"><AnimatedNumber value={totals.pages} /></strong>
+							<span class="stat__label">Pages written</span>
 						</div>
 						<div class="stat">
-							<span class="stat__label">Screen time</span>
 							<strong class="stat__value">
 								<AnimatedNumber value={totals.minutes} /><small>min</small>
 							</strong>
+							<span class="stat__label">Screen time</span>
 						</div>
 						<div class="stat">
-							<span class="stat__label">In revision</span>
+							<strong class="stat__value"><AnimatedNumber value={totals.projects} /></strong>
+							<span class="stat__label">Screenplays</span>
+						</div>
+						<div class="stat">
 							<strong class="stat__value"><AnimatedNumber value={totals.inRevision} /></strong>
+							<span class="stat__label">In revision</span>
 						</div>
 					</section>
 
 					{#if recent.length > 1}
-						<section class="recent motion-rise" style="--motion-index:4">
+						<section class="recent motion-rise" style="--motion-index:6">
 							<div class="section-head">
-								<h2>Recent</h2>
-								<a class="section-head__link" href={projectsRoute()}>All projects →</a>
+								<p class="eyebrow">Recent</p>
+								<h2 class="sr-only">Recent</h2>
+								<a class="section-head__link" href={projectsRoute()}>
+									All projects <span aria-hidden="true">→</span>
+								</a>
 							</div>
 							<ul class="recent__list">
 								{#each recent as project, index (project.id)}
-									<li class="motion-rise-sm" style={`--motion-index:${index + 5}`}>
+									<li class="motion-rise-sm" style={`--motion-index:${index + 7}`}>
 										<a class="recent__row" href={projectOpenRoute(project.id)}>
 											<span class="recent__dot" data-status={project.status} aria-hidden="true"
 											></span>
 											<span class="recent__name">{project.title}</span>
 											<span class="recent__pages">{project.pageCount} pp</span>
 											<span class="recent__when">{relativeTime(project.updatedAt)}</span>
+											<span class="recent__arrow" aria-hidden="true">→</span>
 										</a>
 									</li>
 								{/each}
@@ -238,18 +245,19 @@
 						</section>
 					{/if}
 				{:else}
-					<section class="empty motion-rise" style="--motion-index:2">
-						<WritingPageIllustration />
+					<section class="empty motion-rise" style="--motion-index:4">
 						<div class="empty__body">
+							<p class="eyebrow">Nothing written yet</p>
 							<h2>Start your next screenplay.</h2>
-							<p>
+							<p class="empty__lead">
 								FADE IN on a blank page. Everything you write lives here, on this device, from the
 								first slugline to the shooting draft.
 							</p>
+							<a class="pill pill--primary" href={newScreenplayRoute()}>
+								Start writing <span aria-hidden="true">→</span>
+							</a>
 						</div>
-						<a class="empty__action" href={newScreenplayRoute()}>
-							Start writing <span aria-hidden="true">→</span>
-						</a>
+						<div class="empty__art" aria-hidden="true"><WritingPageIllustration /></div>
 					</section>
 				{/if}
 			</div>
@@ -264,9 +272,10 @@
 		gap: var(--space-3);
 		min-height: 62px;
 		padding: var(--space-3) var(--space-4);
-		border-bottom: 1px solid var(--color-border-subtle);
+		border-bottom: 1px solid color-mix(in srgb, var(--color-border-subtle) 70%, transparent);
 		background: var(--glass-surface);
 		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
 	}
 
 	.topline__brand {
@@ -278,155 +287,222 @@
 		margin-left: auto;
 	}
 
+	/*
+	 * The desk.
+	 *
+	 * The page is composed rather than stacked: a wide, off-centre column with
+	 * the headline running to roughly two thirds of it and the recorded pulse
+	 * floating out to the right of it. Vertical rhythm is deliberately long, so
+	 * each block arrives on its own rather than as the next row of a dashboard.
+	 */
 	.home {
 		position: relative;
 		isolation: isolate;
 		flex: 1;
-		padding: clamp(var(--space-8), 6vw, var(--space-20)) clamp(var(--space-5), 5vw, var(--space-12))
-			var(--space-24);
+		padding: clamp(var(--space-10), 7vw, var(--space-24))
+			clamp(var(--space-5), 5vw, var(--space-16)) var(--space-24);
 	}
 
 	.home__inner {
 		position: relative;
 		z-index: 1;
-		width: min(100%, 980px);
+		width: min(100%, 1180px);
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
-		gap: clamp(var(--space-8), 4vw, var(--space-12));
+		gap: clamp(var(--space-16), 9vw, var(--space-24));
 	}
 
 	/* Hero */
+
+	.hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-10);
+		align-items: start;
+	}
 
 	.hero__eyebrow {
 		color: var(--color-accent-bright);
 	}
 
 	.hero__title {
-		margin-top: var(--space-3);
+		margin-top: var(--space-5);
 		font-size: var(--text-display);
-		line-height: 1.02;
-		letter-spacing: -0.055em;
+		line-height: 0.94;
+		letter-spacing: var(--tracking-display);
+		/* The headline is the composition. It runs long on purpose and is allowed
+		   to break where it likes rather than being balanced into a neat block. */
+		max-width: 15ch;
+		text-wrap: initial;
 	}
 
 	/* The wordmark inherits the heading's size, so the hero reads as one line of
 	   type rather than a logo dropped into a sentence. */
 	.hero__title :global(.wordmark) {
 		font-size: inherit;
-		letter-spacing: -0.06em;
+		letter-spacing: -0.065em;
 	}
 
 	.hero__lead {
-		max-width: 46ch;
-		margin-top: var(--space-4);
+		max-width: 42ch;
+		margin-top: var(--space-6);
 		font-size: var(--text-md);
-		line-height: 1.6;
+		line-height: 1.65;
+		color: var(--color-text-secondary);
 	}
 
-	/* Quick actions */
-
+	/* Actions: pills, not cards. The primary carries the fill; the secondary is
+	   glass so it reads as the quieter of the two without a second colour. */
 	.actions {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-		gap: var(--space-4);
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		margin-top: var(--space-10);
 	}
 
-	.action {
-		position: relative;
-		display: flex;
+	.pill {
+		display: inline-flex;
 		align-items: center;
-		gap: var(--space-4);
-		min-height: 88px;
-		padding: var(--space-4) var(--space-5);
+		gap: var(--space-3);
+		height: 54px;
+		padding: 0 var(--space-8);
 		border: 1px solid var(--color-border-default);
-		border-radius: var(--radius-xl);
-		background: var(--color-surface-1);
-		box-shadow: var(--elevation-1), var(--sheen);
+		border-radius: var(--radius-full);
+		background: var(--glass-surface);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
 		color: var(--color-text-primary);
-		overflow: hidden;
+		font-size: var(--text-base);
+		font-weight: var(--weight-semibold);
+		letter-spacing: -0.015em;
+		white-space: nowrap;
+		box-shadow: var(--elevation-1), var(--sheen);
 		transition:
 			transform var(--motion-duration-standard) var(--motion-ease-enter),
 			border-color var(--motion-duration-fast) var(--motion-ease-standard),
+			background-color var(--motion-duration-fast) var(--motion-ease-standard),
 			box-shadow var(--motion-duration-standard) var(--motion-ease-standard);
 	}
 
-	.action:hover,
-	.action:focus-visible {
-		transform: translateY(-4px);
-		border-color: color-mix(in srgb, var(--color-accent) 48%, var(--color-border-default));
-		box-shadow: var(--elevation-3), var(--sheen-strong);
+	.pill:hover,
+	.pill:focus-visible {
+		transform: translateY(-2px);
+		border-color: color-mix(in srgb, var(--color-indigo-soft) 45%, var(--color-border-strong));
+		background: color-mix(in srgb, var(--color-indigo-core) 16%, var(--glass-surface));
+		box-shadow: var(--elevation-2), var(--sheen);
 	}
 
-	.action:active {
-		transform: translateY(-1px);
+	.pill:active {
+		transform: translateY(0);
 		transition-duration: var(--motion-duration-instant);
 	}
 
-	.action--primary {
-		border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-border-default));
-		background:
-			radial-gradient(
-				120% 140% at 0% 0%,
-				color-mix(in srgb, var(--color-accent) 16%, transparent),
-				transparent 58%
-			),
-			var(--color-surface-1);
+	.pill--primary {
+		background: linear-gradient(
+			180deg,
+			var(--color-accent-action-hover),
+			var(--color-accent-action)
+		);
+		border-color: color-mix(in srgb, var(--color-indigo-soft) 42%, transparent);
+		color: #fff;
+		box-shadow: var(--elevation-2), var(--glow-action), var(--sheen-strong);
 	}
 
-	.action__icon {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 46px;
-		height: 46px;
-		border-radius: var(--radius-md);
-		background: var(--color-surface-3);
-		color: var(--color-text-secondary);
-		transition:
-			background-color var(--motion-duration-standard) var(--motion-ease-standard),
-			color var(--motion-duration-standard) var(--motion-ease-standard);
+	.pill--primary:hover,
+	.pill--primary:focus-visible {
+		background: linear-gradient(
+			180deg,
+			var(--color-accent-action-hover),
+			var(--color-accent-action)
+		);
+		border-color: color-mix(in srgb, var(--color-indigo-soft) 68%, transparent);
+		box-shadow: var(--elevation-3), var(--glow-action-hover), var(--sheen-strong);
 	}
 
-	.action--primary .action__icon {
-		background: color-mix(in srgb, var(--color-accent) 24%, transparent);
-		color: var(--color-accent-bright);
+	.pill__arrow {
+		transition: transform var(--motion-duration-standard) var(--motion-ease-spring);
 	}
 
-	.action:hover .action__icon {
-		background: color-mix(in srgb, var(--color-accent) 26%, transparent);
-		color: var(--color-accent-bright);
+	.pill:hover .pill__arrow {
+		transform: translateX(4px);
 	}
 
-	.action__body {
+	/* Floating readouts */
+
+	/*
+	 * The pulse does not sit in a card. It floats beside the headline as two
+	 * loose numerals with tiny labels, which is the whole point of the treatment:
+	 * a number the writer earned, set at display size, with nothing around it.
+	 */
+	.floaters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-8) var(--space-10);
+		align-items: flex-start;
+	}
+
+	.floater {
+		position: relative;
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
-		min-width: 0;
+		gap: var(--space-1);
+		padding-left: var(--space-5);
 	}
 
-	.action__body strong {
-		font-size: var(--text-md);
+	/* A hairline of indigo standing in for the card that is not there. */
+	.floater::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 4px;
+		bottom: 4px;
+		width: 2px;
+		border-radius: var(--radius-full);
+		background: linear-gradient(
+			180deg,
+			var(--color-accent),
+			color-mix(in srgb, var(--color-indigo-core) 40%, transparent)
+		);
+	}
+
+	.floater--pulse::before {
+		box-shadow: 0 0 14px color-mix(in srgb, var(--color-accent) 55%, transparent);
+	}
+
+	.floater__label {
+		font-size: 0.625rem;
+		font-weight: var(--weight-bold);
+		letter-spacing: var(--tracking-label);
+		text-transform: uppercase;
+		color: var(--color-text-muted);
+	}
+
+	.floater__value {
+		display: flex;
+		align-items: baseline;
+		gap: 0.28em;
+		font-size: var(--text-numeral-sm);
 		font-weight: var(--weight-semibold);
-		letter-spacing: -0.025em;
+		letter-spacing: -0.05em;
+		line-height: 1;
+		color: var(--color-text-primary);
 	}
 
-	.action__body small {
-		font-size: var(--text-sm);
-		color: var(--color-text-muted);
-	}
-
-	.action__chevron {
-		margin-left: auto;
-		font-size: 1.15rem;
-		color: var(--color-text-muted);
-		transition:
-			transform var(--motion-duration-standard) var(--motion-ease-spring),
-			color var(--motion-duration-fast) var(--motion-ease-standard);
-	}
-
-	.action:hover .action__chevron {
-		transform: translateX(5px);
+	.floater--pulse .floater__value {
 		color: var(--color-accent-bright);
+	}
+
+	.floater__value small {
+		font-size: 0.75rem;
+		font-weight: var(--weight-medium);
+		letter-spacing: 0;
+		color: var(--color-text-muted);
+	}
+
+	.floater__detail {
+		font-size: var(--text-xs);
+		color: var(--color-text-muted);
 	}
 
 	/* Section heads */
@@ -436,22 +512,14 @@
 		align-items: baseline;
 		justify-content: space-between;
 		gap: var(--space-4);
-		margin-bottom: var(--space-4);
+		margin-bottom: var(--space-6);
 	}
 
-	.section-head h2 {
-		font-size: var(--text-lg);
-		letter-spacing: -0.035em;
-	}
-
-	.section-head span,
 	.section-head__link {
 		font-size: var(--text-xs);
-		color: var(--color-text-muted);
-	}
-
-	.section-head__link {
 		font-weight: var(--weight-semibold);
+		letter-spacing: 0.02em;
+		color: var(--color-text-muted);
 		transition: color var(--motion-duration-fast) var(--motion-ease-standard);
 	}
 
@@ -461,17 +529,39 @@
 
 	/* Continue */
 
+	.continue__eyebrow {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-3);
+		margin-bottom: var(--space-6);
+	}
+
+	.continue__eyebrow span {
+		font-weight: var(--weight-medium);
+		letter-spacing: 0.04em;
+		text-transform: none;
+		color: var(--color-text-muted);
+	}
+
+	/*
+	 * The one place a card is still a card, because it is the primary action on
+	 * the page. It is oversized, translucent, and lit from inside its own top
+	 * left corner so it reads as an object catching the room's light.
+	 */
 	.continue__card {
 		position: relative;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-5);
-		min-height: 132px;
-		padding: var(--space-6);
-		border: 1px solid color-mix(in srgb, var(--color-accent) 38%, var(--color-border-default));
+		gap: var(--space-8);
+		min-height: 200px;
+		padding: clamp(var(--space-8), 4vw, var(--space-12));
+		border: 1px solid color-mix(in srgb, var(--color-indigo-soft) 26%, var(--color-border-subtle));
 		border-radius: var(--radius-2xl);
-		background: var(--color-surface-1);
-		box-shadow: var(--elevation-2), var(--sheen);
+		background: var(--glass-surface);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
+		box-shadow: var(--elevation-3), var(--sheen);
 		color: var(--color-text-primary);
 		overflow: hidden;
 		isolation: isolate;
@@ -483,50 +573,60 @@
 
 	.continue__glow {
 		position: absolute;
-		inset: -40% -10% auto -10%;
+		inset: -50% -10% auto -20%;
 		z-index: -1;
-		height: 180%;
+		height: 220%;
 		background: radial-gradient(
-			60% 60% at 18% 20%,
-			color-mix(in srgb, var(--color-accent) 26%, transparent),
+			52% 56% at 16% 18%,
+			color-mix(in srgb, var(--color-indigo-soft) 30%, transparent),
 			transparent 70%
 		);
+		transition: opacity var(--motion-duration-panel) var(--motion-ease-standard);
 	}
 
 	.continue__card:hover,
 	.continue__card:focus-visible {
-		transform: translateY(-4px);
-		border-color: var(--color-accent);
+		transform: translateY(-5px);
+		border-color: color-mix(in srgb, var(--color-indigo-soft) 55%, transparent);
 		box-shadow: var(--elevation-4), var(--glow-accent), var(--sheen-strong);
 	}
 
 	.continue__body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
+		align-items: flex-start;
+		gap: var(--space-5);
 		min-width: 0;
+		flex: 1 1 340px;
 	}
 
 	.continue__status {
-		font-size: 0.6875rem;
-		font-weight: var(--weight-bold);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--color-accent-bright);
+		align-self: flex-start;
 	}
 
+	/* Set as a headline, not a card title. */
 	.continue__title {
+		max-width: 18ch;
 		overflow: hidden;
-		font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
+		font-size: clamp(2rem, 1.3rem + 2.6vw, 3.5rem);
 		font-weight: var(--weight-semibold);
-		letter-spacing: -0.045em;
+		line-height: 1.02;
+		letter-spacing: -0.052em;
 		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
 	.continue__meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-6);
 		font-size: var(--text-sm);
-		color: var(--color-text-secondary);
+		color: var(--color-text-muted);
+	}
+
+	.continue__meta b {
+		font-weight: var(--weight-semibold);
+		font-size: var(--text-md);
+		color: var(--color-text-primary);
 	}
 
 	.continue__cta {
@@ -534,19 +634,27 @@
 		align-items: center;
 		gap: var(--space-2);
 		margin-left: auto;
-		padding: var(--space-3) var(--space-5);
+		padding: var(--space-4) var(--space-8);
+		border: 1px solid color-mix(in srgb, var(--color-indigo-soft) 42%, transparent);
 		border-radius: var(--radius-full);
-		background: var(--color-accent-action);
+		background: linear-gradient(
+			180deg,
+			var(--color-accent-action-hover),
+			var(--color-accent-action)
+		);
 		color: #fff;
-		font-size: var(--text-sm);
+		font-size: var(--text-base);
 		font-weight: var(--weight-semibold);
 		white-space: nowrap;
-		box-shadow: var(--sheen-strong);
-		transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
+		box-shadow: var(--glow-action), var(--sheen-strong);
+		transition:
+			box-shadow var(--motion-duration-standard) var(--motion-ease-standard),
+			border-color var(--motion-duration-fast) var(--motion-ease-standard);
 	}
 
 	.continue__card:hover .continue__cta {
-		background: var(--color-accent-action-hover);
+		border-color: color-mix(in srgb, var(--color-indigo-soft) 70%, transparent);
+		box-shadow: var(--glow-action-hover), var(--sheen-strong);
 	}
 
 	.continue__arrow {
@@ -559,101 +667,79 @@
 
 	/* Stats */
 
+	/*
+	 * No grid lines, no cells, no surface. Four numerals set large enough that
+	 * the whitespace between them is the only structure they need.
+	 */
 	.stats {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-		gap: 1px;
-		overflow: hidden;
-		border: 1px solid var(--color-border-subtle);
-		border-radius: var(--radius-xl);
-		background: var(--color-border-subtle);
+		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+		gap: var(--space-10) var(--space-8);
+		padding-top: var(--space-8);
+		border-top: 1px solid color-mix(in srgb, var(--color-border-subtle) 80%, transparent);
 	}
 
 	.stat {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-5);
-		background: var(--color-surface-1);
-		transition: background-color var(--motion-duration-standard) var(--motion-ease-standard);
-	}
-
-	.stat:hover {
-		background: var(--color-surface-2);
-	}
-
-	/* Today and streak carry the writer's own effort, so they carry the accent. */
-	.stat--pulse {
-		background:
-			radial-gradient(
-				130% 120% at 0% 0%,
-				color-mix(in srgb, var(--color-accent) 13%, transparent),
-				transparent 62%
-			),
-			var(--color-surface-1);
-	}
-
-	.stat--pulse .stat__label {
-		color: var(--color-accent-bright);
-		font-weight: var(--weight-semibold);
-	}
-
-	.stat__detail {
-		font-size: 0.6875rem;
-		color: var(--color-text-muted);
+		gap: var(--space-3);
 	}
 
 	.stat__label {
-		font-size: var(--text-xs);
+		font-size: 0.625rem;
+		font-weight: var(--weight-bold);
+		letter-spacing: var(--tracking-label);
+		text-transform: uppercase;
 		color: var(--color-text-muted);
 	}
 
 	.stat__value {
 		display: flex;
 		align-items: baseline;
-		gap: 4px;
-		font-size: 1.75rem;
+		gap: 0.16em;
+		font-size: var(--text-numeral);
 		font-weight: var(--weight-semibold);
-		letter-spacing: -0.05em;
-		line-height: 1;
+		letter-spacing: -0.055em;
+		line-height: 0.92;
+		color: var(--color-text-primary);
 	}
 
 	.stat__value small {
-		font-size: 0.8125rem;
+		font-size: 0.9rem;
 		font-weight: var(--weight-medium);
+		letter-spacing: 0;
 		color: var(--color-text-muted);
 	}
 
 	/* Recent */
 
+	/* A list, not a table in a box. One hairline per row and a lot of air. */
 	.recent__list {
 		display: flex;
 		flex-direction: column;
-		overflow: hidden;
-		border: 1px solid var(--color-border-subtle);
-		border-radius: var(--radius-xl);
-		background: var(--color-surface-1);
-	}
-
-	.recent__list li + li .recent__row {
-		border-top: 1px solid var(--color-border-subtle);
 	}
 
 	.recent__row {
 		display: flex;
 		align-items: center;
-		gap: var(--space-4);
-		min-height: 58px;
-		padding: var(--space-3) var(--space-5);
+		gap: var(--space-5);
+		min-height: 76px;
+		padding: var(--space-4) var(--space-4) var(--space-4) var(--space-2);
+		border-top: 1px solid color-mix(in srgb, var(--color-border-subtle) 75%, transparent);
+		border-radius: var(--radius-lg);
 		color: inherit;
 		transition:
-			background-color var(--motion-duration-fast) var(--motion-ease-standard),
+			background-color var(--motion-duration-standard) var(--motion-ease-standard),
 			padding-left var(--motion-duration-standard) var(--motion-ease-enter);
 	}
 
+	.recent__list li:last-child .recent__row {
+		border-bottom: 1px solid color-mix(in srgb, var(--color-border-subtle) 75%, transparent);
+	}
+
 	.recent__row:hover {
-		background: var(--color-surface-2);
-		padding-left: calc(var(--space-5) + 6px);
+		background: color-mix(in srgb, var(--color-indigo-core) 14%, transparent);
+		padding-left: var(--space-5);
 	}
 
 	.recent__dot {
@@ -676,8 +762,9 @@
 		flex: 1;
 		min-width: 0;
 		overflow: hidden;
-		font-size: var(--text-base);
+		font-size: var(--text-lg);
 		font-weight: var(--weight-medium);
+		letter-spacing: -0.03em;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
@@ -689,60 +776,64 @@
 		white-space: nowrap;
 	}
 
+	.recent__arrow {
+		flex: none;
+		width: 1em;
+		color: var(--color-accent);
+		opacity: 0;
+		transform: translateX(-6px);
+		transition:
+			opacity var(--motion-duration-fast) var(--motion-ease-standard),
+			transform var(--motion-duration-standard) var(--motion-ease-spring);
+	}
+
+	.recent__row:hover .recent__arrow,
+	.recent__row:focus-visible .recent__arrow {
+		opacity: 1;
+		transform: translateX(0);
+	}
+
 	/* Empty, loading, error */
 
 	.empty {
-		position: relative;
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-10);
 		align-items: center;
-		gap: var(--space-6) var(--space-8);
-		padding: var(--space-8) var(--space-8);
-		border: 1px solid var(--color-border-subtle);
-		border-radius: var(--radius-2xl);
-		background: var(--color-surface-1);
-		box-shadow: var(--elevation-1), var(--sheen);
-		overflow: hidden;
+	}
+
+	.empty__body {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-5);
 	}
 
 	.empty__body h2 {
-		font-size: var(--text-xl);
-		letter-spacing: -0.04em;
+		max-width: 14ch;
+		font-size: clamp(2.25rem, 1.5rem + 3.4vw, 4rem);
+		line-height: 1;
+		letter-spacing: -0.05em;
 	}
 
-	.empty__body p {
+	.empty__lead {
 		max-width: 44ch;
-		margin-top: var(--space-3);
-		font-size: var(--text-base);
+		font-size: var(--text-md);
 		line-height: 1.65;
 		color: var(--color-text-secondary);
 	}
 
-	.empty__action {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		margin-left: auto;
-		padding: var(--space-3) var(--space-5);
-		border-radius: var(--radius-full);
-		background: var(--color-accent-action);
-		color: #fff;
-		font-size: var(--text-sm);
-		font-weight: var(--weight-semibold);
-		white-space: nowrap;
-		transition:
-			background-color var(--motion-duration-fast) var(--motion-ease-standard),
-			transform var(--motion-duration-fast) var(--motion-ease-spring);
+	.empty__body .pill {
+		margin-top: var(--space-3);
 	}
 
-	.empty__action:hover {
-		background: var(--color-accent-action-hover);
-		transform: translateY(-2px);
+	.empty__art {
+		justify-self: center;
 	}
 
 	.skeleton {
 		display: grid;
-		gap: var(--space-3);
+		gap: var(--space-4);
 	}
 
 	.skeleton__bar {
@@ -765,7 +856,8 @@
 	}
 
 	.skeleton__bar--tall {
-		height: 128px;
+		height: 180px;
+		border-radius: var(--radius-2xl);
 	}
 
 	.notice {
@@ -773,7 +865,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
-		padding: var(--space-4) var(--space-5);
+		padding: var(--space-5) var(--space-6);
 		border: 1px solid color-mix(in srgb, var(--color-danger) 50%, transparent);
 		border-radius: var(--radius-lg);
 		background: color-mix(in srgb, var(--color-danger) 8%, transparent);
@@ -786,6 +878,25 @@
 		color: inherit;
 	}
 
+	/* The asymmetry only exists once there is room for it. Below this the page
+	   stacks, which is the honest layout for a phone. */
+	@media (min-width: 900px) {
+		.hero {
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: var(--space-16);
+		}
+
+		.floaters {
+			flex-direction: column;
+			gap: var(--space-8);
+			padding-top: var(--space-12);
+		}
+
+		.empty {
+			grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+		}
+	}
+
 	@media (min-width: 1024px) {
 		.topline {
 			display: none;
@@ -796,23 +907,20 @@
 		.continue__card {
 			flex-direction: column;
 			align-items: flex-start;
+			gap: var(--space-6);
 		}
 
 		.continue__cta {
 			margin-left: 0;
 		}
 
-		.empty {
-			flex-direction: column;
-			align-items: flex-start;
-		}
-
-		.empty__action {
-			margin-left: 0;
-		}
-
 		.recent__pages {
 			display: none;
+		}
+
+		.pill {
+			height: 50px;
+			padding: 0 var(--space-6);
 		}
 	}
 </style>

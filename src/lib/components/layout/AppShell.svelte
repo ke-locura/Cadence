@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import AmbientField from '$lib/components/motion/AmbientField.svelte';
 
 	interface Props {
 		sidebar: Snippet<[{ close: () => void }]>;
@@ -66,6 +67,10 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="shell">
+	<!-- One room for the whole shell, so the light falls behind the rail as well
+	     as the page and the two read as a single space. -->
+	<AmbientField orb />
+
 	<aside class="shell__sidebar">
 		{@render sidebar({ close: noop })}
 	</aside>
@@ -100,6 +105,8 @@
 
 <style>
 	.shell {
+		position: relative;
+		isolation: isolate;
 		display: grid;
 		grid-template-columns: 1fr;
 		min-height: 100vh;
@@ -111,6 +118,8 @@
 	}
 
 	.shell__main {
+		position: relative;
+		z-index: 1;
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
@@ -123,9 +132,10 @@
 
 		.shell__sidebar {
 			display: block;
-			border-right: 1px solid var(--color-border-subtle);
+			border-right: 1px solid color-mix(in srgb, var(--color-border-subtle) 70%, transparent);
 			position: sticky;
 			top: 0;
+			z-index: 1;
 			height: 100vh;
 		}
 	}

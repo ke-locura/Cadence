@@ -105,13 +105,15 @@
 </Card>
 
 <style>
+	/* More air inside, so the card reads as an object holding a title rather than
+	   a tile packed with metadata. */
 	.pcard {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: var(--space-3);
-		min-height: 210px;
-		padding: var(--space-5);
+		gap: var(--space-4);
+		min-height: 248px;
+		padding: var(--space-8);
 	}
 
 	.pcard__head {
@@ -130,9 +132,10 @@
 		display: flex;
 		align-items: baseline;
 		gap: var(--space-2);
-		font-size: 1.125rem;
+		font-size: 1.5rem;
 		font-weight: var(--weight-semibold);
-		letter-spacing: -0.04em;
+		line-height: 1.1;
+		letter-spacing: -0.045em;
 		min-width: 0;
 	}
 
@@ -164,7 +167,7 @@
 		content: '';
 		position: absolute;
 		inset: 0;
-		border-radius: var(--radius-lg);
+		border-radius: var(--radius-2xl);
 	}
 
 	.pcard:hover .pcard__open {

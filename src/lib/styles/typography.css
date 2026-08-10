@@ -16,13 +16,23 @@
 	--text-xl: clamp(1.375rem, 1.15rem + 1vw, 1.75rem);
 	--text-2xl: clamp(1.75rem, 1.3rem + 2vw, 2.5rem);
 	--text-3xl: clamp(2.25rem, 1.5rem + 3.4vw, 3.75rem);
-	/* True display type, for the one headline a screen is allowed to lead with. */
-	--text-display: clamp(2.75rem, 1.9rem + 4.6vw, 5rem);
+	/* True display type, for the one headline a screen is allowed to lead with.
+	   It runs deliberately far past the body ramp: the gap between 15px metadata
+	   and a 112px headline is the composition, not an accident of scale. */
+	--text-display: clamp(3.25rem, 1.9rem + 7vw, 7rem);
+	/* A recorded number the writer earned, set as display type rather than as a
+	   label with a value beside it. */
+	--text-numeral: clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem);
+	--text-numeral-sm: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem);
 
 	--weight-normal: 400;
 	--weight-medium: 500;
 	--weight-semibold: 590;
 	--weight-bold: 660;
+
+	/* Editorial rhythm: headlines close up, small type opens out. */
+	--tracking-display: -0.055em;
+	--tracking-label: 0.16em;
 }
 
 html {
@@ -87,9 +97,36 @@ pre {
 .eyebrow {
 	font-size: 0.6875rem;
 	font-weight: var(--weight-bold);
-	letter-spacing: 0.12em;
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 	color: var(--color-text-muted);
+}
+
+/* The small floating label used throughout the redesign: a pill that names a
+   thing without boxing it. Tiny, wide-tracked, and always paired with type
+   many times its size. */
+.tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
+	padding: 0.42em 0.85em;
+	border: 1px solid var(--color-border-subtle);
+	border-radius: var(--radius-full);
+	background: var(--glass-surface);
+	backdrop-filter: blur(var(--glass-blur));
+	-webkit-backdrop-filter: blur(var(--glass-blur));
+	font-size: 0.6875rem;
+	font-weight: var(--weight-semibold);
+	letter-spacing: var(--tracking-label);
+	text-transform: uppercase;
+	color: var(--color-text-secondary);
+	white-space: nowrap;
+}
+
+.tag--accent {
+	border-color: color-mix(in srgb, var(--color-indigo-soft) 34%, transparent);
+	background: color-mix(in srgb, var(--color-indigo-core) 22%, var(--glass-surface));
+	color: var(--color-accent-bright);
 }
 
 .sr-only {

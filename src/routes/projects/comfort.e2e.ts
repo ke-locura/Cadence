@@ -38,19 +38,25 @@ async function expectNoSeriousAccessibilityViolations(page: Page, selector: stri
 	).toEqual([]);
 }
 
-test('brands every surface with the Geist wordmark and no raster mark', async ({ page }) => {
+test('brands every surface with the Cadence mark and the Geist wordmark', async ({ page }) => {
 	await page.goto('/projects');
 
 	const wordmark = page.locator('.wordmark').first();
 	await expect(wordmark).toBeVisible();
 	await expect(wordmark).toHaveText('Cadence');
 
-	// The brand is type, not artwork: no image, icon, badge or emblem anywhere.
+	// The lockup is the shipped logo followed by the name. One mark, and only the
+	// one: no second emblem, badge or invented glyph anywhere else on the page.
 	await expect(page.locator('.cadence-logo, .brand-mark, [aria-label*="signal" i]')).toHaveCount(0);
-	await expect(page.locator('header img, aside img, nav img')).toHaveCount(0);
+	const mark = wordmark.locator('img');
+	await expect(mark).toHaveCount(1);
+	await expect(mark).toHaveAttribute('src', /logo.*\.png/);
+	// Decorative: the lockup already carries the name for assistive technology,
+	// so the image must not announce itself a second time.
+	await expect(mark).toHaveAttribute('alt', '');
 
-	// It is really Geist, not a fallback: a missing webfont silently lands on the
-	// system stack and still looks plausible in a screenshot.
+	// The name is really Geist, not a fallback: a missing webfont silently lands
+	// on the system stack and still looks plausible in a screenshot.
 	expect(await wordmark.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Geist');
 	expect(await page.evaluate(() => document.fonts.check('620 18px "Geist Variable"'))).toBe(true);
 
@@ -58,6 +64,7 @@ test('brands every surface with the Geist wordmark and no raster mark', async ({
 	const workspaceWordmark = page.locator('.wsnav .wordmark');
 	await expect(workspaceWordmark).toBeVisible();
 	await expect(workspaceWordmark).toHaveText('Cadence');
+	await expect(workspaceWordmark.locator('img')).toHaveCount(1);
 });
 
 test('keeps Scene Cards quiet by default and exposes scene actions from the keyboard', async ({

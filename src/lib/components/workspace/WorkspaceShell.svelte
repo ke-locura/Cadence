@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import X from '@lucide/svelte/icons/x';
 	import WorkspaceNavigation from './WorkspaceNavigation.svelte';
+	import AmbientField from '$lib/components/motion/AmbientField.svelte';
 	import WorkspaceTopbar from './WorkspaceTopbar.svelte';
 	import WorkspaceStatusBar from './WorkspaceStatusBar.svelte';
 	import InspectorPanel from './InspectorPanel.svelte';
@@ -240,6 +241,10 @@
 	class:is-focus={workspace.focusMode}
 	class:is-cards={workspace.writingMode === 'cards'}
 >
+	<!-- The workspace gets the room too, but only the dim variant: the writer has
+	     to be able to look at a page here for hours. -->
+	<AmbientField variant="panel" />
+
 	{#if !workspace.focusMode && workspace.writingMode === 'bound'}
 		<aside class="shell__nav" aria-label="Primary navigation">
 			<WorkspaceNavigation {workspace} />
@@ -357,11 +362,14 @@
 
 <style>
 	.shell {
+		position: relative;
+		isolation: isolate;
 		display: grid;
 		grid-template-columns: 1fr;
 		height: 100vh;
 		height: 100dvh;
 		overflow: hidden;
+		background: var(--color-background);
 		view-transition-name: cadence-workspace;
 		animation: cadence-workspace-enter var(--motion-duration-route) var(--motion-ease-enter);
 	}
@@ -371,6 +379,8 @@
 	}
 
 	.shell__main {
+		position: relative;
+		z-index: 1;
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
@@ -382,6 +392,10 @@
 		flex: 1;
 		min-height: 0;
 		display: flex;
+		/* One fixed pool of indigo behind the page, on top of the dim ambient
+		   field. Fixed height, not a percentage, so a long script does not stretch
+		   it into a wash. */
+		background: var(--wash-floor) top center / 100% 560px no-repeat;
 	}
 
 	.shell__inspector {
@@ -422,8 +436,10 @@
 		}
 
 		.shell__nav {
+			position: relative;
+			z-index: 1;
 			display: block;
-			border-right: 1px solid var(--color-border-subtle);
+			border-right: 1px solid color-mix(in srgb, var(--color-border-subtle) 70%, transparent);
 			min-height: 0;
 			overflow-y: auto;
 		}

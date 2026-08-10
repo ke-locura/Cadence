@@ -2,10 +2,18 @@
  * Cadence design tokens.
  *
  * Two deliberate themes, not one theme with an inverted palette. Dark is a dim
- * studio: deep charcoal with a violet cast, layered surfaces that lighten as
+ * studio: deep charcoal with an indigo cast, layered surfaces that lighten as
  * they come forward, and accent used sparingly so it still means something.
- * Light is writing paper: warm off-white, never pure white, charcoal ink, and
- * shadows that fall warm rather than grey.
+ * Light is writing paper: off-white, never pure white, charcoal ink, and
+ * shadows that fall indigo rather than grey.
+ *
+ * The identity is one colour: indigo #4b0082. Every accent below is that hue
+ * (275°) at a different lightness, so the palette reads as one light source
+ * rather than a set of related colours. #4b0082 itself is dark enough to carry
+ * white text at 12.9:1, which makes it the fill for primary actions; it is also
+ * too dark to read as text on a near-black ground at 1.5:1, so anything that
+ * has to be *read* on dark climbs the same hue to a lighter step. Indigo is
+ * light in the room, not paint on the walls.
  */
 
 :root {
@@ -18,39 +26,81 @@
 		'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
 
 	/* Surfaces climb toward the viewer. Background is never pure black: it
-	   crushes shadow detail and makes every border read as a seam. */
-	--color-background: #0a0910;
-	--color-surface-1: #100e17;
-	--color-surface-2: #17141f;
-	--color-surface-3: #1f1b2b;
-	--color-surface-4: #282236;
+	   crushes shadow detail and makes every border read as a seam. Each step is
+	   pulled a little further apart than a pure charcoal ramp would be, because
+	   an indigo cast costs some of the value separation back. */
+	--color-background: #09070f;
+	--color-surface-1: #100d1a;
+	--color-surface-2: #181428;
+	--color-surface-3: #211b34;
+	--color-surface-4: #2b2342;
 
 	/* Borders carry a trace of the accent hue so panels feel part of one object. */
-	--color-border-subtle: #221e2e;
-	--color-border-default: #322b42;
-	--color-border-strong: #4a4060;
+	--color-border-subtle: #241e35;
+	--color-border-default: #352c4c;
+	--color-border-strong: #4e4270;
 
-	--color-accent-muted: #7c66a6;
-	--color-accent: #a586f0;
-	--color-accent-bright: #c8b2ff;
-	--color-accent-action: #7c56c4;
-	--color-accent-action-hover: #8f68d8;
-	/* Indigo is the secondary light source, used in gradients and glows only. */
-	--color-indigo: #6a72d8;
-	--color-indigo-soft: #8b90e8;
+	/* The indigo ramp. One hue (275°), seven lightnesses, #4b0082 as the anchor.
+	   Contrast against --color-background is noted for every step that has to be
+	   seen rather than merely felt. */
+	--color-indigo-deep: #2c004d; /* pressed states, gradient floors */
+	--color-indigo-core: #4b0082; /* the identity. White on it: 12.9:1 */
+	--color-indigo-lit: #61149f; /* the lit top edge of a filled action */
+	/* --color-indigo is consumed directly by progress fills and legend dots, so
+	   it is the lowest step that still clears 3:1 as a mark, not the anchor. */
+	--color-indigo: #8a24d8; /* 3.1:1, for marks and gradient starts */
+	--color-indigo-soft: #a24bee; /* 3.6:1, for gradient ends and the wash */
 
-	--color-text-primary: #f4f1f9;
-	--color-text-secondary: #aea6bd;
-	--color-text-muted: #7c7389;
+	--color-accent-muted: #9b69bf;
+	--color-accent: #b967f4; /* 6.0:1, for accent text, icons, active nav */
+	--color-accent-bright: #d19af9; /* 9.2:1, for emphasis and headings */
+	/* Primary actions are filled with the anchor itself, lit from the top edge.
+	   The lit edge stays close to the anchor: pull it much further up the ramp
+	   and the control stops reading as indigo and starts reading as violet. */
+	--color-accent-action: #4b0082;
+	--color-accent-action-hover: #61149f;
+
+	--color-text-primary: #f5f2fa;
+	--color-text-secondary: #b0a7c1;
+	--color-text-muted: #8d8399; /* 4.4:1, up from 3.5:1 */
 	--color-text-inverse: #14111c;
 
 	--color-success: #63bd8c;
 	--color-warning: #d8ab5c;
 	--color-danger: #e07686;
 
-	/* Ambient wash behind pages: two soft lights, never a hard gradient. */
-	--wash-primary: color-mix(in srgb, var(--color-accent) 20%, transparent);
-	--wash-secondary: color-mix(in srgb, var(--color-indigo) 15%, transparent);
+	/* Ambient wash behind pages: two soft lights, never a hard gradient. Weighted
+	   toward the anchor rather than the bright end of the ramp, so the room reads
+	   as indigo light on graphite instead of a violet gradient. */
+	--wash-primary: color-mix(in srgb, var(--color-indigo) 22%, transparent);
+	--wash-secondary: color-mix(in srgb, var(--color-indigo-core) 46%, transparent);
+	/* One low, wide pool of indigo, for the surfaces that carry no ambient field
+	   of their own: the workspace keeps its calm, but stops being a flat field. */
+	--wash-floor: radial-gradient(
+		120% 62% at 50% 0%,
+		color-mix(in srgb, var(--color-indigo-core) 30%, transparent),
+		transparent 72%
+	);
+	/*
+	 * The two ambient gradients are owned by the theme rather than assembled in
+	 * the component. Every accent step inverts between the themes, so a gradient
+	 * built from --color-accent-bright reads as light on dark and as a dark blot
+	 * on paper. Naming the whole gradient per theme is what keeps the room the
+	 * same room in both.
+	 */
+	--wash-pool: radial-gradient(
+		58% 100% at 50% 100%,
+		color-mix(in srgb, var(--color-indigo-core) 40%, transparent),
+		transparent 72%
+	);
+	--wash-orb: radial-gradient(
+		circle at 34% 28%,
+		color-mix(in srgb, var(--color-accent-bright) 34%, transparent),
+		color-mix(in srgb, var(--color-indigo-soft) 26%, transparent) 38%,
+		color-mix(in srgb, var(--color-indigo-core) 30%, transparent) 66%,
+		transparent 78%
+	);
+	--wash-orb-opacity: 0.75;
 
 	/* Glass is translucent in dark, where there is depth worth revealing. */
 	--glass-surface: color-mix(in srgb, var(--color-surface-1) 72%, transparent);
@@ -83,52 +133,83 @@
 	--space-24: 96px;
 
 	/* Elevation is one ramp, not three unrelated shadows. Each step adds a wider,
-	   softer pool plus a tighter contact shadow. */
-	--elevation-1: 0 1px 2px rgb(0 0 0 / 28%);
-	--elevation-2: 0 2px 4px rgb(0 0 0 / 26%), 0 6px 14px rgb(0 0 0 / 22%);
-	--elevation-3: 0 4px 8px rgb(0 0 0 / 28%), 0 14px 32px rgb(0 0 0 / 30%);
-	--elevation-4: 0 8px 16px rgb(0 0 0 / 30%), 0 28px 64px rgb(0 0 0 / 38%);
+	   softer pool plus a tighter contact shadow. The pool is indigo-black rather
+	   than neutral black, so a lifted surface sits in the room's own light. */
+	--elevation-1: 0 1px 2px rgb(6 1 16 / 34%);
+	--elevation-2: 0 2px 4px rgb(6 1 16 / 32%), 0 6px 14px rgb(6 1 16 / 28%);
+	--elevation-3: 0 4px 8px rgb(6 1 16 / 34%), 0 14px 32px rgb(6 1 16 / 36%);
+	--elevation-4: 0 8px 16px rgb(6 1 16 / 36%), 0 28px 64px rgb(6 1 16 / 44%);
 
 	--shadow-card: var(--elevation-2);
 	--shadow-panel: var(--elevation-4);
-	--shadow-focus: 0 0 0 3px color-mix(in srgb, var(--color-accent) 32%, transparent);
-	--glow-accent: 0 0 24px color-mix(in srgb, var(--color-accent) 30%, transparent);
-	--glow-accent-strong: 0 0 40px color-mix(in srgb, var(--color-accent) 42%, transparent);
+	--shadow-focus: 0 0 0 3px color-mix(in srgb, var(--color-accent) 34%, transparent);
+	--glow-accent: 0 0 24px color-mix(in srgb, var(--color-indigo-soft) 32%, transparent);
+	--glow-accent-strong: 0 0 40px color-mix(in srgb, var(--color-indigo-soft) 45%, transparent);
+	/* The resting halo under a filled action: #4b0082 is dark enough to vanish
+	   against near-black, so it carries its own light rather than a shadow. */
+	--glow-action: 0 6px 20px color-mix(in srgb, var(--color-indigo-core) 55%, transparent);
+	--glow-action-hover: 0 8px 28px color-mix(in srgb, var(--color-indigo-soft) 40%, transparent);
 }
 
 [data-theme='light'] {
 	color-scheme: light;
 
-	/* Paper, not screen. Off-white so text has something to sit on. */
-	--color-background: #f7f4ef;
-	--color-surface-1: #fdfcfa;
-	--color-surface-2: #f2eee7;
-	--color-surface-3: #eae4da;
-	--color-surface-4: #e0d8cb;
+	/* Paper, not screen. Off-white so text has something to sit on. The sheet is
+	   barely cool now rather than cream: indigo is a cold light, and it turns
+	   muddy where it falls on a warm ground. */
+	--color-background: #f7f5fa;
+	--color-surface-1: #fdfcfe;
+	--color-surface-2: #f1eef7;
+	--color-surface-3: #e8e3f0;
+	--color-surface-4: #ddd6e8;
 
-	--color-border-subtle: #e6e0d6;
-	--color-border-default: #d5cdc0;
-	--color-border-strong: #b4a898;
+	--color-border-subtle: #e6e1ef;
+	--color-border-default: #d3cbe1;
+	--color-border-strong: #b0a5c4;
 
-	--color-accent-muted: #7d68a4;
-	--color-accent: #6d4fa8;
-	--color-accent-bright: #55378c;
-	--color-accent-action: #6a49a6;
-	--color-accent-action-hover: #583a8e;
-	--color-indigo: #4a55b8;
-	--color-indigo-soft: #6570c9;
+	/* On paper the anchor is legible outright (11.6:1), so it is used as itself
+	   and the ramp runs darker for emphasis instead of lighter. */
+	--color-accent-muted: #7c52b0;
+	--color-accent: #4b0082;
+	--color-accent-bright: #35005c;
+	--color-accent-action: #4b0082;
+	--color-accent-action-hover: #61149f;
+	--color-indigo-deep: #24003f;
+	--color-indigo-core: #4b0082;
+	--color-indigo-lit: #61149f;
+	--color-indigo: #6a17b0;
+	--color-indigo-soft: #8a34d0;
 
-	--color-text-primary: #241f2b;
-	--color-text-secondary: #5b5364;
-	--color-text-muted: #857b8c;
-	--color-text-inverse: #fdfcfa;
+	--color-text-primary: #201b29;
+	--color-text-secondary: #564d63;
+	--color-text-muted: #7b7189;
+	--color-text-inverse: #fdfcfe;
 
 	--color-success: #2f7050;
 	--color-warning: #8a6227;
 	--color-danger: #a03c4c;
 
-	--wash-primary: color-mix(in srgb, var(--color-accent) 12%, transparent);
-	--wash-secondary: color-mix(in srgb, var(--color-indigo) 9%, transparent);
+	--wash-primary: color-mix(in srgb, var(--color-indigo-soft) 14%, transparent);
+	--wash-secondary: color-mix(in srgb, var(--color-indigo) 10%, transparent);
+	--wash-floor: radial-gradient(
+		132% 68% at 50% 0%,
+		color-mix(in srgb, var(--color-indigo-core) 7%, transparent),
+		transparent 70%
+	);
+	/* Daylight through a window, not a lamp in the dark: the same shapes, an
+	   order of magnitude weaker, or they read as stains on the paper. */
+	--wash-pool: radial-gradient(
+		58% 100% at 50% 100%,
+		color-mix(in srgb, var(--color-indigo-core) 6%, transparent),
+		transparent 74%
+	);
+	--wash-orb: radial-gradient(
+		circle at 34% 28%,
+		color-mix(in srgb, var(--color-indigo-soft) 11%, transparent),
+		color-mix(in srgb, var(--color-indigo-core) 7%, transparent) 44%,
+		transparent 76%
+	);
+	--wash-orb-opacity: 0.6;
 
 	--glass-surface: color-mix(in srgb, var(--color-surface-1) 84%, transparent);
 
@@ -136,14 +217,18 @@
 	--sheen: inset 0 1px 0 rgb(255 255 255 / 70%);
 	--sheen-strong: inset 0 1px 0 rgb(255 255 255 / 90%);
 
-	/* Warm shadows. Neutral grey on cream is exactly what makes a light theme
-	   look like a generic admin template. */
-	--elevation-1: 0 1px 2px rgb(86 66 44 / 8%);
-	--elevation-2: 0 2px 4px rgb(86 66 44 / 7%), 0 6px 14px rgb(86 66 44 / 8%);
-	--elevation-3: 0 4px 8px rgb(86 66 44 / 8%), 0 14px 32px rgb(86 66 44 / 10%);
-	--elevation-4: 0 8px 16px rgb(86 66 44 / 9%), 0 28px 64px rgb(86 66 44 / 14%);
+	/* Indigo shadows. Neutral grey on off-white is exactly what makes a light
+	   theme look like a generic admin template; the shadow is the accent seen
+	   through the sheet, so it stays on the same hue as the light. */
+	--elevation-1: 0 1px 2px rgb(75 0 130 / 7%);
+	--elevation-2: 0 2px 4px rgb(75 0 130 / 6%), 0 6px 14px rgb(75 0 130 / 8%);
+	--elevation-3: 0 4px 8px rgb(75 0 130 / 7%), 0 14px 32px rgb(75 0 130 / 10%);
+	--elevation-4: 0 8px 16px rgb(75 0 130 / 8%), 0 28px 64px rgb(75 0 130 / 13%);
 
-	--shadow-focus: 0 0 0 3px color-mix(in srgb, var(--color-accent) 26%, transparent);
+	--shadow-focus: 0 0 0 3px color-mix(in srgb, var(--color-accent) 24%, transparent);
 	--glow-accent: 0 0 24px color-mix(in srgb, var(--color-accent) 16%, transparent);
 	--glow-accent-strong: 0 0 40px color-mix(in srgb, var(--color-accent) 24%, transparent);
+	/* On paper a filled action casts rather than glows. */
+	--glow-action: 0 6px 16px rgb(75 0 130 / 20%);
+	--glow-action-hover: 0 10px 24px rgb(75 0 130 / 28%);
 }

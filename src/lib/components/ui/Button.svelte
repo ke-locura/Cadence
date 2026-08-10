@@ -39,6 +39,9 @@
 </button>
 
 <style>
+	/* Every control in the product is a pill. It is the single strongest carrier
+	   of the visual language: a rounded rectangle reads as a form field, a pill
+	   reads as an object you can pick up. */
 	.btn {
 		position: relative;
 		display: inline-flex;
@@ -46,8 +49,8 @@
 		justify-content: center;
 		gap: var(--space-2);
 		border: 1px solid transparent;
-		border-radius: var(--radius-md);
-		font-weight: var(--weight-medium);
+		border-radius: var(--radius-full);
+		font-weight: var(--weight-semibold);
 		letter-spacing: -0.012em;
 		white-space: nowrap;
 		isolation: isolate;
@@ -81,28 +84,31 @@
 		cursor: not-allowed;
 	}
 
+	/* Pills need more horizontal room than a rectangle for the label to sit off
+	   the curve, so every size gains padding rather than height. */
 	.btn--sm {
 		height: 38px;
-		padding: 0 var(--space-4);
+		padding: 0 var(--space-5);
 		font-size: var(--text-sm);
-		border-radius: var(--radius-sm);
 	}
 
 	.btn--md {
-		height: 44px;
-		padding: 0 var(--space-5);
+		height: 46px;
+		padding: 0 var(--space-6);
 		font-size: var(--text-base);
 	}
 
 	.btn--lg {
-		height: 52px;
-		padding: 0 var(--space-8);
+		height: 56px;
+		padding: 0 var(--space-10);
 		font-size: var(--text-md);
-		border-radius: var(--radius-lg);
 	}
 
 	/* The primary action carries the only saturated fill in the system, plus a
-	   top sheen so it reads as lit rather than painted. */
+	   top sheen so it reads as lit rather than painted. #4b0082 sits only 1.5:1
+	   from the dark ground, so the fill is graded from a lit top edge down to the
+	   anchor and given a halo of its own light. Without those it would read as a
+	   hole cut in the page rather than a raised control. */
 	.btn--primary {
 		background: linear-gradient(
 			180deg,
@@ -110,23 +116,29 @@
 			var(--color-accent-action)
 		);
 		color: #fff;
-		box-shadow: var(--elevation-2), var(--sheen-strong);
+		border-color: color-mix(in srgb, var(--color-indigo-soft) 42%, transparent);
+		box-shadow: var(--elevation-2), var(--glow-action), var(--sheen-strong);
 	}
 
 	.btn--primary:hover:not(:disabled) {
-		box-shadow: var(--elevation-3), var(--glow-accent), var(--sheen-strong);
+		border-color: color-mix(in srgb, var(--color-indigo-soft) 68%, transparent);
+		box-shadow: var(--elevation-3), var(--glow-action-hover), var(--sheen-strong);
 	}
 
+	/* Translucent rather than filled, so a secondary action sits in the room's
+	   light instead of covering it. */
 	.btn--secondary {
-		background: var(--color-surface-2);
+		background: var(--glass-surface);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
 		color: var(--color-text-primary);
 		border-color: var(--color-border-default);
 		box-shadow: var(--elevation-1), var(--sheen);
 	}
 
 	.btn--secondary:hover:not(:disabled) {
-		background: var(--color-surface-3);
-		border-color: var(--color-border-strong);
+		border-color: color-mix(in srgb, var(--color-indigo-soft) 42%, var(--color-border-strong));
+		background: color-mix(in srgb, var(--color-indigo-core) 14%, var(--glass-surface));
 		box-shadow: var(--elevation-2), var(--sheen);
 	}
 

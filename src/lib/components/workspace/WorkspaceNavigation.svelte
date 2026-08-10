@@ -93,7 +93,9 @@
 		flex-direction: column;
 		height: 100%;
 		padding: var(--space-5) var(--space-3) var(--space-4);
-		background: color-mix(in srgb, var(--color-surface-1) 94%, var(--color-background));
+		background: color-mix(in srgb, var(--color-surface-1) 46%, transparent);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
 	}
 
 	.wsnav__brand {
@@ -115,9 +117,11 @@
 	.wsnav__list {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-1);
 	}
 
+	/* Same pill language as the global rail, so the two navigations read as one
+	   system seen from two rooms. */
 	.wsnav__item {
 		position: relative;
 		display: flex;
@@ -125,11 +129,11 @@
 		gap: var(--space-3);
 		width: 100%;
 		min-height: 44px;
-		padding: 0 var(--space-3);
-		border-radius: var(--radius-md);
+		padding: 0 var(--space-4);
+		border-radius: var(--radius-full);
 		font-size: 0.875rem;
 		font-weight: 500;
-		color: var(--color-text-secondary);
+		color: var(--color-text-muted);
 		text-align: left;
 		transition:
 			transform var(--motion-duration-fast) var(--motion-ease-enter),
@@ -138,25 +142,34 @@
 	}
 
 	.wsnav__item:hover {
-		background: var(--color-surface-2);
+		background: color-mix(in srgb, var(--color-surface-2) 70%, transparent);
 		color: var(--color-text-primary);
 		transform: translateX(2px);
 	}
 
 	.wsnav__item.is-active {
-		background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface-2));
+		background: color-mix(in srgb, var(--color-indigo-core) 26%, transparent);
+		border: 1px solid color-mix(in srgb, var(--color-indigo-soft) 32%, transparent);
+		padding: 0 calc(var(--space-4) - 1px);
 		color: var(--color-accent-bright);
+		box-shadow: var(--glow-accent);
+	}
+
+	:global([data-theme='light']) .wsnav__item.is-active {
+		background: color-mix(in srgb, var(--color-indigo-core) 9%, transparent);
+		border-color: color-mix(in srgb, var(--color-indigo-core) 22%, transparent);
+		color: var(--color-accent);
 	}
 
 	.wsnav__item.is-active::before {
 		content: '';
 		position: absolute;
-		left: -3px;
-		top: 10px;
-		bottom: 10px;
-		width: 3px;
-		border-radius: 999px;
-		background: var(--color-accent);
+		right: var(--space-4);
+		width: 5px;
+		height: 5px;
+		border-radius: 50%;
+		background: var(--color-accent-bright);
+		box-shadow: 0 0 10px var(--color-accent);
 	}
 
 	.wsnav__footer {

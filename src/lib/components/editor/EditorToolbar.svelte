@@ -776,16 +776,34 @@
 		position: relative;
 	}
 
+	/*
+	 * The Export PDF and Preview buttons.
+	 *
+	 * The label was set at 0.8125rem, a hand written size roughly a pixel larger
+	 * than the interface text around it, inside a fixed 34px box with an icon and
+	 * padding already claiming most of the width. At narrower toolbar widths the
+	 * words ran out of room. `--text-xs` is the scale step this text belongs on, and
+	 * `nowrap` is what stops the label breaking onto a second line inside a control
+	 * whose height cannot grow to hold it.
+	 *
+	 * The wrapping Export PDF label is the exact bug `design-system.test.ts` was
+	 * written for, and it is still here because these two are hand rolled `<button>`
+	 * elements rather than the system's own control. The proper repair is to build
+	 * them from `Button` or the `cds-control` classes, which own the height, the
+	 * label size and the nowrap together. That is a larger change than this one and
+	 * is noted rather than done.
+	 */
 	.export__trigger {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-1);
 		height: 34px;
 		padding: 0 var(--space-3);
 		border-radius: var(--radius-md);
 		border: 1px solid var(--color-border-default);
 		background: var(--color-surface-2);
-		font-size: 0.8125rem;
+		font-size: var(--text-xs);
+		white-space: nowrap;
 		color: var(--color-text-primary);
 	}
 
