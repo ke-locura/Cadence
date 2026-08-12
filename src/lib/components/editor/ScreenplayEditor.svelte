@@ -103,6 +103,10 @@
 	let namesTimer: ReturnType<typeof setTimeout> | null = null;
 	const NAME_REFRESH_MS = 400;
 
+	/** The heading currently washed by an arrival from the outline. */
+	let flashedNode: HTMLElement | null = null;
+	let flashTimer: ReturnType<typeof setTimeout> | null = null;
+
 	/**
 	 * Keep the writing line at eye level.
 	 *
@@ -589,7 +593,41 @@
 			}
 			return true;
 		});
-		if (target >= 0) editor.chain().setTextSelection(target).scrollIntoView().focus().run();
+		if (target < 0) return;
+		editor.chain().setTextSelection(target).scrollIntoView().focus().run();
+		flashScene(headingElementId);
+	}
+
+	/**
+	 * Say where the writer just landed, then stop saying it.
+	 *
+	 * Arriving from the outline puts the caret in the right place, which is the
+	 * functional half; this is the half that answers "did it work". It is a brief
+	 * wash on the heading rather than a selection, because a persistent highlight
+	 * would be a second kind of selection sitting next to the real one and the
+	 * writer would have to work out which was which.
+	 *
+	 * Reduced motion skips it entirely: the caret has already moved, and a flash
+	 * is exactly the sort of thing that setting is asking not to see.
+	 */
+	function flashScene(headingElementId: string): void {
+		if (typeof window === 'undefined') return;
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+		const node = host?.querySelector<HTMLElement>(
+			`[data-element-id="${CSS.escape(headingElementId)}"]`
+		);
+		if (!node) return;
+
+		if (flashTimer !== null) clearTimeout(flashTimer);
+		flashedNode?.classList.remove('is-scene-flash');
+		node.classList.add('is-scene-flash');
+		flashedNode = node;
+		flashTimer = setTimeout(() => {
+			node.classList.remove('is-scene-flash');
+			if (flashedNode === node) flashedNode = null;
+			flashTimer = null;
+		}, 1100);
 	}
 
 	function focusFirstWritingBlock(): void {
@@ -791,6 +829,25 @@
 	 */
 	.screenplay-frame {
 		position: relative;
+	}
+
+	/*
+	 * Arriving from the outline. Indigo at low strength, fading out on its own,
+	 * so it reads as "here" rather than as a second selection. `:global` because
+	 * the node belongs to ProseMirror, not to this component's markup.
+	 */
+	.screenplay-frame :global(.is-scene-flash) {
+		border-radius: var(--radius-sm);
+		animation: cadence-scene-flash 1.1s var(--motion-ease-standard) forwards;
+	}
+
+	@keyframes cadence-scene-flash {
+		from {
+			background: color-mix(in srgb, var(--color-accent) 26%, transparent);
+		}
+		to {
+			background: transparent;
+		}
 	}
 
 	.sr-only {

@@ -294,6 +294,22 @@ export class WorkspaceState {
 		this.schedulePersist();
 	}
 
+	/**
+	 * Show the outline beside the screenplay, or put it away.
+	 *
+	 * A toggle rather than a "show", because the writer reaches for the same key
+	 * both times. Pressing it while a different panel is open brings the outline
+	 * forward instead of closing the panel: the key means "I want the outline",
+	 * and closing something else would be answering a question nobody asked.
+	 */
+	toggleOutline(): void {
+		if (this.inspectorOpen && this.activeView === 'outline') {
+			this.closeInspector();
+			return;
+		}
+		this.selectView('outline');
+	}
+
 	openNav(): void {
 		this.navDrawerOpen = true;
 	}

@@ -91,6 +91,11 @@
 			workspace.toggleTypewriter();
 			return;
 		}
+		if (matches(event, shortcut('outline').chord)) {
+			event.preventDefault();
+			workspace.toggleOutline();
+			return;
+		}
 		if (event.key === 'Escape') {
 			if (workspace.navDrawerOpen) closeNavigation();
 			else if (workspace.focusMode) toggleFocusMode();
