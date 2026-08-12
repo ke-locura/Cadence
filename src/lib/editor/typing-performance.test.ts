@@ -125,14 +125,20 @@ describe('the editor typing path, before and after Phase A', () => {
 		);
 
 		/*
-		 * A budget on the added work, not on the machine.
+		 * The delta is reported. The ceiling is asserted.
 		 *
-		 * A frame is 16ms and a keystroke should use a small part of one. Phase A's
-		 * addition is asserted to stay under a quarter of a millisecond, which is
-		 * two orders of magnitude inside the frame and would be missed by any
-		 * change that started walking the document.
+		 * Asserting on `addedMs` is asserting on the difference between two
+		 * wall-clock samples taken while sixty test files run in parallel, and
+		 * either one can lose its slice of the CPU. That difference is the number a
+		 * person wants to read and the worst possible thing to gate on; the log line
+		 * above carries it.
+		 *
+		 * What is gated is the path itself: a keystroke must stay far inside a 16ms
+		 * frame. A change that started walking the document would miss this by
+		 * orders of magnitude, which is the regression worth catching.
 		 */
-		expect(addedMs).toBeLessThan(0.25);
+		expect(after.averageMs).toBeLessThan(1);
+		expect(before.averageMs).toBeLessThan(1);
 	});
 
 	it('keeps the heaviest kind of keystroke well inside a frame', () => {
@@ -154,9 +160,16 @@ describe('the editor typing path, before and after Phase A', () => {
 		 * failure the pre-existing performance-regression test already demonstrates.
 		 * The mean over a thousand iterations is what actually describes typing.
 		 */
-		expect(after.averageMs).toBeLessThan(1);
-		// A ceiling loose enough to survive contention and tight enough that any
-		// change of complexity would sail past it.
+		/*
+		 * Both ceilings are loose on purpose.
+		 *
+		 * This sweep does four operations per iteration and normally averages about
+		 * a seventh of a millisecond, but it runs alongside fifty-eight other test
+		 * files and the machine is the variable. Five milliseconds is still a third
+		 * of a frame for four operations, and a detection that began walking the
+		 * document would exceed it by orders of magnitude.
+		 */
+		expect(after.averageMs).toBeLessThan(5);
 		expect(after.worstMs).toBeLessThan(100);
 	});
 

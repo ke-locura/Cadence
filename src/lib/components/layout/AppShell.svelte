@@ -7,9 +7,18 @@
 	interface Props {
 		sidebar: Snippet<[{ close: () => void }]>;
 		children: Snippet<[{ openMenu: () => void }]>;
+		/**
+		 * The lit orb behind the shell.
+		 *
+		 * `AmbientField` describes it as belonging to hero surfaces only, and Home
+		 * is deliberately no longer one: it is a desk, and a desk does not need a
+		 * light source in the corner of it. Left on by default so every other route
+		 * keeps the room it has always had.
+		 */
+		orb?: boolean;
 	}
 
-	let { sidebar, children }: Props = $props();
+	let { sidebar, children, orb = true }: Props = $props();
 
 	let menuOpen = $state(false);
 	let drawerPanel = $state<HTMLDivElement>();
@@ -69,7 +78,7 @@
 <div class="shell">
 	<!-- One room for the whole shell, so the light falls behind the rail as well
 	     as the page and the two read as a single space. -->
-	<AmbientField orb />
+	<AmbientField {orb} />
 
 	<aside class="shell__sidebar">
 		{@render sidebar({ close: noop })}

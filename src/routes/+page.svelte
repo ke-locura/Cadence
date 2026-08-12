@@ -143,7 +143,8 @@
 	<meta name="description" content="A quiet writing desk for your local screenplays." />
 </svelte:head>
 
-<AppShell>
+<!-- No orb. The desk is lit by what is on it. -->
+<AppShell orb={false}>
 	{#snippet sidebar({ close })}
 		<Sidebar onNavigate={close} />
 	{/snippet}
@@ -627,10 +628,16 @@
 		letter-spacing: -0.015em;
 	}
 
+	/*
+	 * Secondary rather than muted, on the evidence of an axe run: muted on the
+	 * light surface measured 4.49:1 against AA's 4.5:1. The description of what a
+	 * preset builds is the text that decides which one the writer picks, so it is
+	 * the last thing that should be hard to read.
+	 */
 	.preset__note {
 		font-size: var(--text-xs);
 		line-height: 1.5;
-		color: var(--color-text-muted);
+		color: var(--color-text-secondary);
 	}
 
 	.preset--quiet .preset__plus {
@@ -768,6 +775,19 @@
 			display: none;
 		}
 	}
+
+	/*
+	 * The card is deliberately left as a single column.
+	 *
+	 * A two-column version was built and rendered: the facts moved to the right
+	 * edge to fill the space beside the title. It was worse in two ways that only
+	 * showed up on screen. As grid items the children stretch, so the Resume pill
+	 * ran the full width of the column and stopped reading as a button. And
+	 * "Last scene" ended up far from the title it describes, which is the
+	 * proximity rule broken to solve a cosmetic complaint about empty space.
+	 *
+	 * Space to the right of a hero object is not a defect. Filling it was.
+	 */
 
 	/*
 	 * On a phone the script comes first and everything narrows. The shelf loses
