@@ -1,6 +1,15 @@
 <script lang="ts">
 	import Dialog from '$lib/components/ui/Dialog.svelte';
 	import { ELEMENT_SHORTCUTS, EDITOR_SHORTCUTS } from '$lib/screenplay';
+	import { APP_SHORTCUTS } from '$lib/shortcuts/registry';
+
+	/*
+	 * Registry first, then the editing conventions that have no chord of their own
+	 * (Enter, Tab, Escape behaviour). Listing the bound chords from the registry
+	 * rather than retyping them is what stops this dialog from telling the writer
+	 * about a shortcut that no longer exists.
+	 */
+	const bound = APP_SHORTCUTS.filter((entry) => entry.listed !== false);
 
 	interface Props {
 		onclose: () => void;
@@ -24,6 +33,17 @@
 					<li class="shortcuts__row">
 						<span>{shortcut.label}</span>
 						<kbd>{shortcut.display}</kbd>
+					</li>
+				{/each}
+			</ul>
+		</section>
+		<section>
+			<h3 class="shortcuts__heading">Commands</h3>
+			<ul class="shortcuts__list">
+				{#each bound as entry (entry.id)}
+					<li class="shortcuts__row">
+						<span>{entry.label}</span>
+						<kbd>{entry.display}</kbd>
 					</li>
 				{/each}
 			</ul>

@@ -15,6 +15,7 @@ export * from './statistics';
 export * from './insights';
 export * from './runtime';
 export * from './derive';
+export * from './detect';
 export * from './suggestions';
 export * from './commands';
 export * from './scene-ops';

@@ -16,6 +16,7 @@
 		type SuggestionItem,
 		type SuggestionKind
 	} from '$lib/screenplay';
+	import { matches, shortcut } from '$lib/shortcuts/registry';
 	import type { EditorScope, EditorSession } from '$lib/stores/editor-store.svelte';
 	import CharacterSuggestionMenu from './CharacterSuggestionMenu.svelte';
 	import SceneHeadingSuggestionMenu from './SceneHeadingSuggestionMenu.svelte';
@@ -397,10 +398,24 @@
 		const type = coerceType(resolved.parent.attrs.elementType);
 		const isEmpty = resolved.parent.content.size === 0;
 
-		if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'p') {
+		if (matches(event, shortcut('elementMenu').chord)) {
 			openElementMenu(
 				type === 'dialogue' ? 'character' : (type as ScreenplayElementCommand['type'])
 			);
+			return true;
+		}
+
+		/*
+		 * The writer's override for automatic formatting.
+		 *
+		 * Cadence infers the element type as they write; this is how they say it
+		 * guessed wrong, without leaving the keyboard or opening a menu. It applies
+		 * the next type directly rather than opening the chooser, because the writer
+		 * who reaches for it already knows what they want. Shift is spent inside the
+		 * chord, so Shift+Tab remains the way to cycle backwards.
+		 */
+		if (matches(event, shortcut('cycleElementForward').chord)) {
+			editor.chain().focus().applyScreenplayElement(cycleElementType(type, 'forward')).run();
 			return true;
 		}
 

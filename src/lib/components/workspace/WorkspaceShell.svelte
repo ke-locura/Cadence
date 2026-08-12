@@ -21,6 +21,7 @@
 	import type { EditorSession } from '$lib/stores/editor-store.svelte';
 	import type { WorkspaceState } from '$lib/stores/workspace-store.svelte';
 	import { runViewTransition } from '$lib/util/view-transitions';
+	import { matches, shortcut } from '$lib/shortcuts/registry';
 	import type { Project } from '$lib/project/types';
 	import { logInternalError, storageFailureMessage } from '$lib/util/logging';
 
@@ -61,19 +62,28 @@
 		}
 	}
 
+	/*
+	 * Chords come from the registry rather than being spelled out here.
+	 *
+	 * The previous version tested `(ctrl||meta) && key === 'f'` without excluding
+	 * Shift, so Ctrl+Shift+F opened Find and the element-cycling chord had nowhere
+	 * to live. `matches` compares every modifier, including the ones a chord does
+	 * not want, which is what keeps the two apart.
+	 */
 	function onKeydown(event: KeyboardEvent): void {
-		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+		if (matches(event, shortcut('save').chord)) {
 			event.preventDefault();
 			void saveWorkspaceAndDocument();
 			return;
 		}
-		if (
-			workspace.writingMode === 'bound' &&
-			(event.metaKey || event.ctrlKey) &&
-			event.key.toLowerCase() === 'f'
-		) {
+		if (workspace.writingMode === 'bound' && matches(event, shortcut('find').chord)) {
 			event.preventDefault();
 			workspace.openFind();
+			return;
+		}
+		if (matches(event, shortcut('focusMode').chord)) {
+			event.preventDefault();
+			toggleFocusMode();
 			return;
 		}
 		if (event.key === 'Escape') {
