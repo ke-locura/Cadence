@@ -53,7 +53,6 @@
 	let exportingPdf = $state(false);
 	let exportingCadence = $state(false);
 	let duplicating = $state(false);
-	let translateOpen = $state(false);
 	let pendingCadence = $state<ReadCadenceArchiveResult | null>(null);
 	let cadenceCanReplace = $state(false);
 	let cadenceImportBusy = $state(false);
@@ -261,7 +260,7 @@
 	async function openTranslate(): Promise<void> {
 		exportOpen = false;
 		if (!(await saveAllNow())) return;
-		translateOpen = true;
+		workspace.openTranslate();
 	}
 
 	async function duplicateProject(): Promise<void> {
@@ -698,13 +697,13 @@
 	/>
 {/if}
 
-{#if translateOpen}
+{#if workspace.translateOpen}
 	<TranslateDialog
 		project={session.project}
 		document={session.document}
-		onclose={() => (translateOpen = false)}
+		onclose={() => workspace.closeTranslate()}
 		oncreated={async (translated) => {
-			translateOpen = false;
+			workspace.closeTranslate();
 			await goto(projectOpenRoute(translated.id));
 		}}
 	/>

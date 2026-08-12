@@ -8,6 +8,7 @@
 	import WorkspaceStatusBar from './WorkspaceStatusBar.svelte';
 	import InspectorPanel from './InspectorPanel.svelte';
 	import ShortcutsDialog from './ShortcutsDialog.svelte';
+	import CommandPalette from './CommandPalette.svelte';
 	import EditorToolbar from '$lib/components/editor/EditorToolbar.svelte';
 	import EditorPage from '$lib/components/editor/EditorPage.svelte';
 	import SceneCardBoard from '$lib/components/editor/SceneCardBoard.svelte';
@@ -33,6 +34,8 @@
 	let { session, workspace }: Props = $props();
 	let returningHome = $state(false);
 	let drawerPanel = $state<HTMLDivElement>();
+	/** Which door is open: the full palette, quick open, or neither. */
+	let palette = $state<'commands' | 'entities' | null>(null);
 	let navigationTrigger: HTMLElement | null = null;
 	let previousFocusMode: boolean | undefined;
 
@@ -94,6 +97,16 @@
 		if (matches(event, shortcut('outline').chord)) {
 			event.preventDefault();
 			workspace.toggleOutline();
+			return;
+		}
+		if (matches(event, shortcut('commandPalette').chord)) {
+			event.preventDefault();
+			palette = palette === 'commands' ? null : 'commands';
+			return;
+		}
+		if (matches(event, shortcut('quickOpen').chord)) {
+			event.preventDefault();
+			palette = palette === 'entities' ? null : 'entities';
 			return;
 		}
 		if (event.key === 'Escape') {
@@ -356,6 +369,29 @@
 		onclose={() => workspace.closeCreate()}
 		oncreate={(project) => void onProjectCreated(project)}
 		onhome={returnToDashboard}
+	/>
+{/if}
+
+{#if palette}
+	<CommandPalette
+		entitiesOnly={palette === 'entities'}
+		onclose={() => (palette = null)}
+		context={{
+			session,
+			workspace,
+			hints: {
+				outline: shortcut('outline').display,
+				focusMode: shortcut('focusMode').display,
+				typewriter: shortcut('typewriter').display,
+				find: shortcut('find').display,
+				save: shortcut('save').display
+			},
+			openDialog: (name) => {
+				if (name === 'print') workspace.openPreview();
+				else if (name === 'settings') workspace.openSettings();
+				else workspace.openTranslate();
+			}
+		}}
 	/>
 {/if}
 

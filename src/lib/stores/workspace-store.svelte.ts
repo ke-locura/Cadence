@@ -46,6 +46,13 @@ export class WorkspaceState {
 	typewriter = $state(false);
 	findOpen = $state(false);
 	settingsOpen = $state(false);
+	/**
+	 * Lifted out of the toolbar so the command palette can open it too.
+	 *
+	 * A command that cannot reach the thing it names would be a dead entry, and
+	 * the palette's rule is that everything in it runs something real.
+	 */
+	translateOpen = $state(false);
 	createOpen = $state(false);
 	shortcutsOpen = $state(false);
 	previewOpen = $state(false);
@@ -343,6 +350,14 @@ export class WorkspaceState {
 
 	toggleFind(): void {
 		this.findOpen = !this.findOpen;
+	}
+
+	openTranslate(): void {
+		this.translateOpen = true;
+	}
+
+	closeTranslate(): void {
+		this.translateOpen = false;
 	}
 
 	openSettings(): void {

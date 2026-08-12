@@ -115,6 +115,13 @@ export const APP_SHORTCUTS: readonly Shortcut[] = [
 	 */
 	define('typewriter', 'Typewriter mode', 'global', { mod: true, alt: true, key: 't' }),
 	define('outline', 'Show or hide the outline', 'global', { mod: true, alt: true, key: 'o' }),
+	/*
+	 * The two ways in by typing. Mod+K and Mod+P are what every editor a writer
+	 * has used binds these to, and Jakob's law says the cost of being clever here
+	 * is paid by the writer, not by us.
+	 */
+	define('commandPalette', 'Command palette', 'global', { mod: true, key: 'k' }),
+	define('quickOpen', 'Go to scene or character', 'global', { mod: true, key: 'p' }),
 	define('shortcuts', 'Keyboard shortcuts', 'global', { mod: true, key: '/' }),
 	define('dismiss', 'Dismiss suggestion or dialog', 'global', { key: 'Escape' }, false)
 ] as const;
