@@ -67,6 +67,55 @@ function wordCount(text: string): number {
 }
 
 /**
+ * The vocabulary a camera direction opens with.
+ *
+ * Deliberately a list of openers rather than a pattern. A shot is recognised by
+ * the words a writer starts one with, and anything cleverer would start claiming
+ * character cues, which is the one mistake this module most needs to avoid.
+ */
+const SHOT_OPENERS: readonly string[] = [
+	'angle on',
+	'reverse angle',
+	'new angle',
+	'close on',
+	'close up',
+	'closeup',
+	'extreme close',
+	'wide on',
+	'wide shot',
+	'push in',
+	'pull back',
+	'pan to',
+	'pan across',
+	'tilt up',
+	'tilt down',
+	'tracking shot',
+	'dolly in',
+	'dolly out',
+	'crane up',
+	'crane down',
+	'zoom in',
+	'zoom out',
+	'aerial shot',
+	'aerial view',
+	'insert',
+	'back to scene',
+	'series of shots',
+	'montage',
+	'match cut',
+	'freeze frame',
+	'split screen'
+];
+
+/** Whether a line opens with a phrase, on a word boundary. */
+function startsWithPhrase(text: string, phrase: string): boolean {
+	const lower = text.toLowerCase();
+	if (!lower.startsWith(phrase)) return false;
+	const next = lower.charAt(phrase.length);
+	return next === '' || !/[\p{L}]/u.test(next);
+}
+
+/**
  * Read one line.
  *
  * The order of the checks is the order of certainty, not the order of the
@@ -112,6 +161,22 @@ export function detectElementType(raw: string, context: DetectContext = {}): Det
 	// Loose scene shorthand, after the strict forms have had their chance.
 	if (LOOSE_SCENE_PREFIX.test(text)) {
 		return { type: 'scene_heading', confidence: 'likely', reason: 'Scene-heading shorthand' };
+	}
+
+	/*
+	 * A shot, before a cue gets the chance to claim it.
+	 *
+	 * "ANGLE ON THE WATER" is capitals and short, which is exactly the shape of a
+	 * character cue, so the only thing separating them is the vocabulary a camera
+	 * direction begins with. Matched on the opening words rather than anywhere in
+	 * the line, because "she moves into a CLOSE UP" is action describing a shot,
+	 * not a shot.
+	 */
+	if (isAllCaps(text)) {
+		const opener = SHOT_OPENERS.find((candidate) => startsWithPhrase(text, candidate));
+		if (opener) {
+			return { type: 'shot', confidence: 'likely', reason: `Camera direction: ${opener}` };
+		}
 	}
 
 	if (isAllCaps(text)) {
