@@ -15,6 +15,7 @@ import {
 	type ProjectNote
 } from '$lib/project/types';
 import { workspaceRecordSchema, type WorkspaceRecord } from '$lib/workspace/schema';
+import { filmographyEntrySchema, type FilmographyEntry } from '$lib/craft/filmography';
 
 const isoDatetime = z.iso.datetime();
 
@@ -82,6 +83,7 @@ export class CadenceDatabase extends Dexie {
 	comments!: EntityTable<ScriptComment, 'id'>;
 	workspaces!: EntityTable<WorkspaceRecord, 'projectId'>;
 	entities!: EntityTable<StoredProjectEntities, 'projectId'>;
+	filmography!: EntityTable<FilmographyEntry, 'id'>;
 
 	constructor() {
 		super('cadence');
@@ -151,6 +153,54 @@ export class CadenceDatabase extends Dexie {
 						project.description ??= '';
 					});
 			});
+		// v6 adds the production journey and the filmography shelf.
+		//
+		// `projectSchema` defaults all nine craft fields, so reads already work
+		// without this migration. The backfill exists so the values are physically
+		// stored and `productionStage` is therefore indexable, which the journey
+		// needs in order to query by stage.
+		//
+		// Every backfilled value is the same as the schema default, deliberately:
+		// a row that predates the craft layer has not been assessed, and seeding
+		// it at `concept` with an empty log is a statement of fact rather than a
+		// guess. The craft layer reads an empty `craftLog` as "never assessed" and
+		// seeds that project silently, which is what stops a finished ninety-page
+		// screenplay from announcing four milestones the first time it is opened
+		// after this ships. The migration is additive and idempotent.
+		//
+		// Filmography is a separate table rather than a project field because an
+		// entry outlives the project: `deleteProject` clears the eight project
+		// tables and deliberately leaves the filmography row alone, and manual
+		// entries never had a project behind them at all.
+		this.version(6)
+			.stores({
+				projects: 'id, updatedAt, status, projectType, productionStage',
+				documents: 'id, projectId',
+				snapshots: 'id, documentId, projectId, createdAt',
+				sessions: 'id, projectId, startedAt',
+				notes: 'id, projectId',
+				comments:
+					'id, projectId, documentId, threadId, sceneId, elementId, status, parentId, createdAt, [projectId+status], [projectId+documentId], [threadId+createdAt]',
+				workspaces: 'projectId, updatedAt',
+				entities: 'projectId, updatedAt',
+				filmography: '++id, projectId, completedAt, sortOrder'
+			})
+			.upgrade(async (transaction) => {
+				await transaction
+					.table('projects')
+					.toCollection()
+					.modify((project: Partial<Project>) => {
+						project.productionStage ??= 'concept';
+						project.stageHistory ??= [];
+						project.craftLog ??= [];
+						project.sessionCount ??= 0;
+						project.draftBaseline ??= null;
+						project.isLocked ??= false;
+						project.isCompleted ??= false;
+						project.enableInsights ??= false;
+						project.filmographyEntryId ??= null;
+					});
+			});
 	}
 }
 
@@ -168,5 +218,6 @@ export const validators = {
 	snapshotSchema,
 	writingSessionSchema,
 	scriptCommentSchema,
-	workspaceRecordSchema
+	workspaceRecordSchema,
+	filmographyEntrySchema
 };

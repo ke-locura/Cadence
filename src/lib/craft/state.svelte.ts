@@ -301,26 +301,27 @@ export class CraftState {
 	}
 }
 
-// RECOVERY GAP, deliberate. The bundle also carries the module level singleton:
-//
-//   export const craft = new CraftState({
-//       persist: async (projectId, patch) => {
-//           try {
-//               const { projectsRepo } = await import('$lib/db');
-//               await projectsRepo.saveCraftState(projectId, patch);
-//           } catch (error) {
-//               const { logInternalError } = await import('$lib/util/logging');
-//               logInternalError('craft-state-save', error);
-//           }
-//       }
-//   });
-//
-// It is held back rather than reconstructed because `projectsRepo.saveCraftState`
-// and the project fields it writes belong to the persistence generation that this
-// working tree predates. Landing it requires Dexie schema version 6, the nine
-// field backfill, and the four repository methods described in the recovery
-// report. Writing it now would either fail to compile or force those changes in
-// silently, and integration is a separate, deliberate step.
-//
-// `CraftState` takes `persist` as a constructor option, so nothing about the
-// class needs to change when the singleton is restored.
+/**
+ * The project-wide craft state.
+ *
+ * Recovered from the bundle now that the persistence generation it writes to
+ * exists: Dexie schema version 6, the nine field backfill on `projectSchema`,
+ * and `projectsRepo.saveCraftState`.
+ *
+ * The repository is imported dynamically so this module stays importable
+ * without pulling IndexedDB in behind it, which is what keeps the craft layer
+ * usable from a test or a server render. A failed save is logged and swallowed
+ * rather than thrown: the writer is in the editor, and losing the record of a
+ * milestone must never interrupt the work that earned it.
+ */
+export const craft = new CraftState({
+	persist: async (projectId, patch) => {
+		try {
+			const { projectsRepo } = await import('$lib/db');
+			await projectsRepo.saveCraftState(projectId, patch);
+		} catch (error) {
+			const { logInternalError } = await import('$lib/util/logging');
+			logInternalError('craft-state-save', error);
+		}
+	}
+});

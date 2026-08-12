@@ -1,5 +1,7 @@
+import type { UpdateSpec } from 'dexie';
 import { getDb } from '../cadence-db';
 import type { Project } from '$lib/project/types';
+import type { CraftStatePatch } from '$lib/craft/state.svelte';
 
 export async function listProjects(): Promise<Project[]> {
 	const projects = await getDb().projects.toArray();
@@ -43,6 +45,52 @@ export async function deleteProject(id: string): Promise<void> {
 
 export async function touchProjectOpened(id: string, at = new Date().toISOString()): Promise<void> {
 	await getDb().projects.update(id, { lastOpenedAt: at });
+}
+
+/**
+ * Record that the writer opened this project to work on it.
+ *
+ * A session is an opening, not an elapsed hour. Second Draft means the writer
+ * came back to the pages, and a writer who finished a draft in one long night
+ * and never reopened it has a first draft however many hours are on the clock.
+ * Returns the new count so a caller can assess without re-reading the row.
+ */
+export async function startProjectSession(id: string): Promise<number> {
+	const db = getDb();
+	return db.transaction('rw', db.projects, async () => {
+		const project = await db.projects.get(id);
+		if (!project) return 0;
+		const sessionCount = (project.sessionCount ?? 0) + 1;
+		await db.projects.update(id, { sessionCount, lastOpenedAt: new Date().toISOString() });
+		return sessionCount;
+	});
+}
+
+/**
+ * Persist the production journey.
+ *
+ * Deliberately leaves `updatedAt` alone. Reaching a stage is something the
+ * screenplay did, not an edit the writer made, and promoting a project up the
+ * "last edited" order because Cadence noticed something would be the software
+ * taking credit for the work.
+ */
+export async function saveCraftState(id: string, patch: CraftStatePatch): Promise<void> {
+	// Dexie's `UpdateSpec` is a mapped type over key *paths* (`stageHistory.0`,
+	// `stageHistory.${number}`), which no plain interface satisfies. The cast is
+	// to that shape only; `CraftStatePatch` still constrains every caller, and
+	// each of its fields is a real `Project` field of the declared type.
+	await getDb().projects.update(id, patch as UpdateSpec<Project>);
+}
+
+export async function setInsightsEnabled(id: string, enableInsights: boolean): Promise<void> {
+	await getDb().projects.update(id, { enableInsights });
+}
+
+export async function setProjectFilmographyEntry(
+	id: string,
+	filmographyEntryId: number | null
+): Promise<void> {
+	await getDb().projects.update(id, { filmographyEntryId });
 }
 
 /*

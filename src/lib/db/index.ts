@@ -7,3 +7,4 @@ export * as sessionsRepo from './repositories/sessions';
 export * as notesRepo from './repositories/notes';
 export * as commentsRepo from './repositories/comments';
 export * as workspacesRepo from './repositories/workspaces';
+export * as filmographyRepo from './repositories/filmography';

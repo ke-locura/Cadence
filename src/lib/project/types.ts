@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import { PRODUCTION_STAGES } from '$lib/craft/stages';
+import {
+	craftLogEntrySchema,
+	draftBaselineSchema,
+	stageHistoryEntrySchema
+} from '$lib/craft/types';
 
 /**
  * The writing type a project is. This is the canonical discriminator: it decides
@@ -138,7 +144,40 @@ export const projectSchema = z.object({
 	 */
 	pinnedAt: isoDatetime.nullable().default(null),
 	archivedAt: isoDatetime.nullable().default(null),
-	trashedAt: isoDatetime.nullable().default(null)
+	trashedAt: isoDatetime.nullable().default(null),
+
+	/*
+	 * The production journey.
+	 *
+	 * Every one of these fields is defaulted, without exception, because a stored
+	 * schema that gains a required field makes every project saved before it
+	 * unreadable. Schema version 6 backfills the same values physically so
+	 * `productionStage` can be indexed and queried; these defaults are what let a
+	 * row written by version 5 parse in the meantime, and they agree with the
+	 * backfill exactly.
+	 *
+	 * The stage is a description of what the pages currently are, not a rank, so
+	 * a project that has never been assessed is at `concept` rather than at some
+	 * "unset" value the craft layer would then have to special-case.
+	 */
+	productionStage: z.enum(PRODUCTION_STAGES).default('concept'),
+	stageHistory: z.array(stageHistoryEntrySchema).default([]),
+	craftLog: z.array(craftLogEntrySchema).default([]),
+	/** Openings, not elapsed hours. See `startProjectSession`. */
+	sessionCount: z.number().int().nonnegative().default(0),
+	draftBaseline: draftBaselineSchema.nullable().default(null),
+	isLocked: z.boolean().default(false),
+	isCompleted: z.boolean().default(false),
+	/**
+	 * Insights stay off until asked for. Observations about how someone writes
+	 * are something a writer opts into, not something switched on for them.
+	 */
+	enableInsights: z.boolean().default(false),
+	/**
+	 * The filmography row this project was shelved as, if it has been completed.
+	 * A number because Dexie assigns filmography ids with `++id`.
+	 */
+	filmographyEntryId: z.number().int().positive().nullable().default(null)
 });
 
 export type Project = z.infer<typeof projectSchema>;

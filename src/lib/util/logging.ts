@@ -15,7 +15,12 @@ export type CadenceOperation =
 	| 'project-lifecycle'
 	| 'project-translate'
 	| 'project-file-export'
-	| 'project-file-import';
+	| 'project-file-import'
+	// Required by the recovered craft singleton, which calls
+	// `logInternalError('craft-state-save', error)` verbatim in the bundle. The
+	// member is therefore recovered evidence of the newer generation's union
+	// rather than a name invented here.
+	| 'craft-state-save';
 
 function errorName(error: unknown): string {
 	return error instanceof Error ? error.name || 'Error' : 'UnknownError';
