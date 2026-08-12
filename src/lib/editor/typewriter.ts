@@ -114,3 +114,58 @@ function clamp(value: number, min: number, max: number): number {
 export function scrollBehaviourFor(prefersReducedMotion: boolean): ScrollBehavior {
 	return prefersReducedMotion ? 'auto' : 'smooth';
 }
+
+/** Whether the writer has asked the system for less motion. */
+export function prefersReducedMotion(): boolean {
+	return (
+		typeof window !== 'undefined' &&
+		typeof window.matchMedia === 'function' &&
+		window.matchMedia('(prefers-reduced-motion: reduce)').matches
+	);
+}
+
+/** The caret's box, as `coordsAtPos` reports it: viewport coordinates. */
+export interface CaretRect {
+	top: number;
+	bottom: number;
+}
+
+export interface ApplyOptions {
+	eyeLevel?: number;
+	threshold?: number;
+	/** Injectable so the decision can be exercised without changing the OS. */
+	reducedMotion?: boolean;
+}
+
+/**
+ * Move the page so the writing line sits at eye level, if it should move.
+ *
+ * Separated from the editor because this is the part with a real DOM in it, and
+ * therefore the part worth testing against a real scroll container rather than
+ * against a description of one. Returns the position scrolled to, or null when
+ * nothing happened, which is what the tests assert on: a typewriter mode that
+ * scrolls when it should do nothing is the failure mode that matters.
+ */
+export function applyTypewriterScroll(
+	scroller: HTMLElement,
+	caret: CaretRect,
+	options: ApplyOptions = {}
+): number | null {
+	const box = scroller.getBoundingClientRect();
+	const next = typewriterScrollTop({
+		caretTop: caret.top - box.top,
+		caretHeight: Math.max(1, caret.bottom - caret.top),
+		viewportHeight: scroller.clientHeight,
+		scrollTop: scroller.scrollTop,
+		maxScrollTop: scroller.scrollHeight - scroller.clientHeight,
+		eyeLevel: options.eyeLevel,
+		threshold: options.threshold
+	});
+	if (next === null) return null;
+
+	scroller.scrollTo({
+		top: next,
+		behavior: scrollBehaviourFor(options.reducedMotion ?? prefersReducedMotion())
+	});
+	return next;
+}

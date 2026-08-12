@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { projectOpenRoute } from '$lib/navigation/routes';
+	import AlignVerticalSpaceAround from '@lucide/svelte/icons/align-vertical-space-around';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import Redo2 from '@lucide/svelte/icons/redo-2';
 	import Search from '@lucide/svelte/icons/search';
@@ -28,6 +29,7 @@
 	import { duplicateProjectWithDocument } from '$lib/stores/project-store';
 	import { notesRepo } from '$lib/db';
 	import { logInternalError, storageFailureMessage } from '$lib/util/logging';
+	import { shortcut } from '$lib/shortcuts/registry';
 
 	/** Guards the browser against reading an implausibly large interchange file. */
 	const MAX_INTERCHANGE_FILE_BYTES = 24 * 1024 * 1024;
@@ -135,6 +137,9 @@
 	function toggleFocusMode(): void {
 		workspace.toggleFocus();
 	}
+
+	/** Read from the registry so the label cannot drift from the binding. */
+	const typewriterChord = shortcut('typewriter').display;
 
 	async function prepareFileExport(): Promise<boolean> {
 		await session.saveNow();
@@ -441,6 +446,21 @@
 	<div class="toolbar__spacer"></div>
 
 	<div class="toolbar__group">
+		<!--
+			Typewriter and focus sit together because a writer reaches for them at the
+			same moment, and apart from everything else because neither changes the
+			screenplay. The label carries the shortcut so the chord is discoverable
+			without opening the reference, and aria-pressed carries the state so it is
+			not conveyed by appearance alone.
+		-->
+		<IconButton
+			label={`${workspace.typewriter ? 'Turn off' : 'Turn on'} typewriter mode (${typewriterChord})`}
+			aria-pressed={workspace.typewriter}
+			onclick={() => workspace.toggleTypewriter()}
+		>
+			<AlignVerticalSpaceAround size={17} aria-hidden="true" />
+		</IconButton>
+
 		<IconButton
 			label={workspace.focusMode ? 'Exit focus mode' : 'Enter focus mode'}
 			aria-pressed={workspace.focusMode}

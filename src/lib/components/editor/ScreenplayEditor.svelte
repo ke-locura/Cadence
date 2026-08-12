@@ -22,7 +22,7 @@
 	} from '$lib/screenplay';
 	import ElementIndicator from './ElementIndicator.svelte';
 	import { matches, shortcut } from '$lib/shortcuts/registry';
-	import { scrollBehaviourFor, typewriterScrollTop } from '$lib/editor/typewriter';
+	import { applyTypewriterScroll } from '$lib/editor/typewriter';
 	import type { EditorScope, EditorSession } from '$lib/stores/editor-store.svelte';
 	import CharacterSuggestionMenu from './CharacterSuggestionMenu.svelte';
 	import SceneHeadingSuggestionMenu from './SceneHeadingSuggestionMenu.svelte';
@@ -130,20 +130,7 @@
 			return;
 		}
 
-		const box = scroller.getBoundingClientRect();
-		const next = typewriterScrollTop({
-			caretTop: caret.top - box.top,
-			caretHeight: Math.max(1, caret.bottom - caret.top),
-			viewportHeight: scroller.clientHeight,
-			scrollTop: scroller.scrollTop,
-			maxScrollTop: scroller.scrollHeight - scroller.clientHeight
-		});
-		if (next === null) return;
-
-		const reduced =
-			typeof window !== 'undefined' &&
-			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		scroller.scrollTo({ top: next, behavior: scrollBehaviourFor(reduced) });
+		applyTypewriterScroll(scroller, caret);
 	}
 
 	function scheduleNameRefresh(): void {

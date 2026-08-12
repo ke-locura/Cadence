@@ -86,6 +86,11 @@
 			toggleFocusMode();
 			return;
 		}
+		if (matches(event, shortcut('typewriter').chord)) {
+			event.preventDefault();
+			workspace.toggleTypewriter();
+			return;
+		}
 		if (event.key === 'Escape') {
 			if (workspace.navDrawerOpen) closeNavigation();
 			else if (workspace.focusMode) toggleFocusMode();

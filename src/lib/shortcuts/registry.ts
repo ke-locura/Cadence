@@ -107,6 +107,13 @@ export const APP_SHORTCUTS: readonly Shortcut[] = [
 		key: 'f'
 	}),
 	define('focusMode', 'Focus mode', 'global', { mod: true, shift: true, key: 'Enter' }),
+	/*
+	 * Mod+Alt+T, alongside Mod+Alt+O for the outline: view toggles share a
+	 * shape so the writer learns one pattern rather than three. Mod+Shift+T was
+	 * rejected because every browser reopens the last closed tab on it, and a
+	 * shortcut the browser eats first is not a shortcut.
+	 */
+	define('typewriter', 'Typewriter mode', 'global', { mod: true, alt: true, key: 't' }),
 	define('outline', 'Show or hide the outline', 'global', { mod: true, alt: true, key: 'o' }),
 	define('shortcuts', 'Keyboard shortcuts', 'global', { mod: true, key: '/' }),
 	define('dismiss', 'Dismiss suggestion or dialog', 'global', { key: 'Escape' }, false)
