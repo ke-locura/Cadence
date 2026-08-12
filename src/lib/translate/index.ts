@@ -1,2 +1,11 @@
 export * from './segments';
 export * from './engine';
+export * from './register';
+export * from './voice';
+export * from './terminology';
+export * from './provider';
+export * from './context';
+export * from './job';
+export * from './validate';
+export * from './pipeline';
+export { OnDeviceTranslationProvider } from './providers/on-device';

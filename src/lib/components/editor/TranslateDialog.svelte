@@ -7,29 +7,44 @@
 	import { PROJECT_TITLE_MAX_LENGTH } from '$lib/project/types';
 	import {
 		applySegments,
-		createTranslationSession,
+		claimFor,
 		directionFor,
-		extractSegments,
 		languageFor,
-		segmentKey,
-		translateSegments,
-		translationAvailability,
+		OnDeviceTranslationProvider,
+		prepareTranslation,
+		riskyPassageCount,
 		TRANSLATION_LANGUAGES,
-		type TranslationAvailability,
-		type TranslationSession
+		TRANSLATION_MODES,
+		TRANSLATION_MODE_META,
+		validateTranslation,
+		fingerprint,
+		type JobProgress,
+		type ReviewItem,
+		type TranslationJob,
+		type TranslationMode,
+		type TranslationProvider
 	} from '$lib/translate';
 	import { duplicateProjectWithDocument } from '$lib/stores/project-store';
 	import { logInternalError, storageFailureMessage } from '$lib/util/logging';
 
 	/**
-	 * Translate the open screenplay into a new copy.
+	 * Translate the open screenplay into a new project.
 	 *
-	 * Two commitments shape this dialog. The screenplay never leaves the device:
-	 * the engine is the browser's on-device translator, and where the browser
-	 * does not ship one the dialog says so instead of quietly falling back to a
-	 * network service. And the original is never touched: translation always
-	 * lands in a new project, so the worst a bad translation can cost is the
-	 * copy it arrived in.
+	 * Three commitments shape this dialog, and each is visible in it rather than
+	 * only true in the code.
+	 *
+	 * The original is never touched. Translation lands in a new project, and the
+	 * copy is not created at all unless the structural check passes, so the worst
+	 * a bad translation can cost is the copy it arrived in.
+	 *
+	 * The writer is told where the text goes, before it goes. The privacy line is
+	 * read off the provider's own capabilities rather than written here.
+	 *
+	 * And nothing claims more than the provider can do. A translator that reads
+	 * one passage at a time cannot see who is speaking or that a line is
+	 * sarcastic; where that is the case the dialog says so, gives the number of
+	 * passages likely to be flattened, and offers them for review afterwards
+	 * instead of presenting them as finished.
 	 */
 
 	interface Props {
@@ -42,133 +57,171 @@
 
 	let { project, document: script, onclose, oncreated }: Props = $props();
 
-	type Phase =
-		| { step: 'configure' }
-		| { step: 'checking' }
-		| { step: 'downloading'; fraction: number }
-		| { step: 'translating'; done: number; total: number }
-		| { step: 'review'; translations: Map<string, string> }
-		| { step: 'creating'; translations: Map<string, string> };
+	type Step = 'configure' | 'running' | 'review' | 'creating';
 
-	let phase = $state<Phase>({ step: 'configure' });
+	let step = $state<Step>('configure');
 	let targetTag = $state('');
+	let mode = $state<TranslationMode>('natural');
 	let translateNames = $state(false);
+	let translateTitlePage = $state(false);
 	let error = $state('');
-	let session: TranslationSession | null = null;
+	let progress = $state<JobProgress | null>(null);
+	let reviewItems = $state<ReviewItem[]>([]);
+	let job: TranslationJob | null = null;
 
-	onDestroy(() => session?.dispose());
+	/**
+	 * Only the on-device provider ships with Cadence. The abstraction is real -
+	 * a contextual provider slots in here and the whole dialog adapts - but no
+	 * external backend is registered by default, because registering one would
+	 * mean the screenplay could leave the device without the writer choosing it.
+	 */
+	const provider: TranslationProvider = new OnDeviceTranslationProvider();
+	const claim = claimFor(provider);
+
+	onDestroy(() => provider.dispose?.());
 
 	const sourceTag = $derived(script.language || 'en');
 	const sourceLabel = $derived(languageFor(sourceTag)?.label ?? sourceTag);
-	// Translating a language into itself is not a choice worth offering.
-	const targets = $derived(TRANSLATION_LANGUAGES.filter((l) => l.tag !== sourceTag));
+	const targetLabel = $derived(languageFor(targetTag)?.label ?? targetTag);
+	const targets = $derived(TRANSLATION_LANGUAGES.filter((language) => language.tag !== sourceTag));
 
-	const segments = $derived(extractSegments(script, { translateCharacterNames: translateNames }));
-	const busy = $derived(phase.step !== 'configure' && phase.step !== 'review');
+	/** Counted before the run so the choice in front of the writer is informed. */
+	const preview = $derived(
+		prepareTranslation({
+			document: script,
+			provider,
+			settings: { sourceLanguage: sourceTag, targetLanguage: targetTag || 'fr', mode },
+			translateCharacterNames: translateNames,
+			translateTitlePage
+		})
+	);
+	const passageCount = $derived(preview.segments.length);
+	const riskyCount = $derived(riskyPassageCount(preview.readings, provider));
 
-	/**
-	 * Sample pairs for review: enough to judge tone, not a full manuscript.
-	 * Plain collections are correct here: this runs once per call over a
-	 * finished translation map, not as reactive state.
-	 */
-	function samplePairs(translations: Map<string, string>): Array<[string, string]> {
-		const seen: string[] = [];
-		const pairs: Array<[string, string]> = [];
-		for (const segment of segments) {
-			const translated = translations.get(segmentKey(segment));
-			if (!translated || seen.includes(segment.text) || translated === segment.text) continue;
-			seen.push(segment.text);
-			pairs.push([segment.text, translated]);
-			if (pairs.length >= 5) break;
+	const percent = $derived(
+		progress && progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0
+	);
+	const busy = $derived(step === 'running' || step === 'creating');
+
+	async function begin(resume = false): Promise<void> {
+		if (!targetTag || step === 'creating') return;
+		error = '';
+		step = 'running';
+
+		const prepared = prepareTranslation({
+			document: script,
+			provider,
+			settings: {
+				sourceLanguage: sourceTag,
+				targetLanguage: targetTag,
+				mode,
+				title: project.title
+			},
+			translateCharacterNames: translateNames,
+			translateTitlePage,
+			onProgress: (next) => (progress = next),
+			checkpoint: resume ? (job?.checkpoint ?? null) : null
+		});
+		job = prepared.job;
+
+		const finished = await prepared.job.run();
+		progress = finished;
+
+		if (finished.phase === 'done') {
+			reviewItems = prepared.job.review();
+			step = 'review';
+			return;
 		}
-		return pairs;
+		if (finished.phase === 'paused') return;
+		if (finished.phase === 'cancelled') {
+			step = 'configure';
+			return;
+		}
+		error = finished.error ?? 'The screenplay could not be translated. Nothing was changed.';
+		step = 'configure';
 	}
 
-	async function beginTranslation(): Promise<void> {
-		if (!targetTag || busy) return;
+	function translatedTitle(): string {
+		const suffix = ` (${targetLabel})`;
+		return `${project.title.slice(0, PROJECT_TITLE_MAX_LENGTH - suffix.length).trimEnd()}${suffix}`;
+	}
+
+	/**
+	 * Create the copy, but only if the screenplay survived intact.
+	 *
+	 * The check runs against the source taken before translation. If a block went
+	 * missing or the original was mutated in passing, no project is created and
+	 * the writer is told which check failed - a half-translated screenplay in the
+	 * library would be worse than no translation at all.
+	 */
+	async function createCopy(): Promise<void> {
+		if (!job || step !== 'review') return;
+		step = 'creating';
 		error = '';
-		phase = { step: 'checking' };
+
+		const translations = job.output;
+		const before = fingerprint(script);
+
 		try {
-			const availability: TranslationAvailability = await translationAvailability(
-				sourceTag,
-				targetTag
-			);
-			if (availability === 'unsupported') {
+			const candidate = applySegments(script, translations, {
+				targetLanguage: targetTag,
+				targetDirection: directionFor(targetTag),
+				translateCharacterNames: translateNames
+			});
+			const report = validateTranslation(script, candidate, { sourceFingerprint: before });
+			if (!report.ok) {
 				throw new Error(
-					'This browser does not include the on-device translator. Chrome or Edge 138 and newer do; the screenplay never leaves this device either way.'
-				);
-			}
-			if (availability === 'unavailable') {
-				throw new Error(
-					`This browser cannot translate ${sourceLabel} to ${languageFor(targetTag)?.label ?? targetTag} on this device. The screenplay is untouched.`
+					`${report.issues[0].message} No copy was created and the original is untouched.`
 				);
 			}
 
-			if (availability !== 'available') phase = { step: 'downloading', fraction: 0 };
-			session?.dispose();
-			session = await createTranslationSession(sourceTag, targetTag, (fraction) => {
-				if (phase.step === 'downloading') phase = { step: 'downloading', fraction };
+			const translated = await duplicateProjectWithDocument(project.id, translatedTitle(), {
+				transformDocument: (source) => ({
+					...applySegments(source, translations, {
+						targetLanguage: targetTag,
+						targetDirection: directionFor(targetTag),
+						translateCharacterNames: translateNames
+					}),
+					metadata: {
+						...source.metadata,
+						translation: {
+							sourceProjectId: project.id,
+							sourceLanguage: sourceTag,
+							targetLanguage: targetTag,
+							providerId: provider.id,
+							providerLabel: provider.label,
+							onDevice: provider.capabilities.onDevice,
+							mode,
+							translatedAt: new Date().toISOString(),
+							flaggedCount: reviewItems.length
+						}
+					}
+				})
 			});
-
-			phase = { step: 'translating', done: 0, total: 0 };
-			const translations = await translateSegments(session, segments, (done, total) => {
-				phase = { step: 'translating', done, total };
-			});
-			phase = { step: 'review', translations };
+			await oncreated(translated);
 		} catch (cause) {
 			logInternalError('project-translate', cause);
 			error =
 				cause instanceof Error && cause.message
 					? cause.message
-					: 'The screenplay could not be translated. Nothing was changed.';
-			phase = { step: 'configure' };
-		}
-	}
-
-	function translatedTitle(): string {
-		const label = languageFor(targetTag)?.label ?? targetTag;
-		const suffix = ` (${label})`;
-		return `${project.title.slice(0, PROJECT_TITLE_MAX_LENGTH - suffix.length).trimEnd()}${suffix}`;
-	}
-
-	async function createCopy(): Promise<void> {
-		if (phase.step !== 'review') return;
-		const { translations } = phase;
-		phase = { step: 'creating', translations };
-		error = '';
-		try {
-			const translated = await duplicateProjectWithDocument(project.id, translatedTitle(), {
-				transformDocument: (source) =>
-					applySegments(source, translations, {
-						targetLanguage: targetTag,
-						targetDirection: directionFor(targetTag),
-						translateCharacterNames: translateNames
-					})
-			});
-			await oncreated(translated);
-		} catch (cause) {
-			logInternalError('project-translate', cause);
-			error = storageFailureMessage(
-				cause,
-				'The translated copy could not be created. The original is untouched.'
-			);
-			phase = { step: 'review', translations };
+					: storageFailureMessage(cause, 'The translated copy could not be created.');
+			step = 'review';
 		}
 	}
 </script>
 
 <Dialog
 	title="Translate screenplay"
-	description="Creates a translated copy on this device. The original is never changed."
+	description="Creates a new translated project. The original is never changed."
 	dismissible={!busy}
 	{onclose}
 >
-	<div class="translate" data-phase={phase.step}>
-		{#if phase.step === 'configure' || phase.step === 'checking'}
-			<div class="translate__row">
-				<span class="translate__from">{sourceLabel}</span>
-				<span class="translate__arrow" aria-hidden="true">→</span>
-				<label class="translate__field">
+	<div class="tr" data-step={step}>
+		{#if step === 'configure'}
+			<div class="tr__row">
+				<span class="tr__from">{sourceLabel}</span>
+				<span class="tr__arrow" aria-hidden="true">→</span>
+				<label class="tr__field">
 					<span class="sr-only">Target language</span>
 					<select bind:value={targetTag} data-dialog-initial-focus>
 						<option value="" disabled>Choose a language</option>
@@ -179,7 +232,35 @@
 				</label>
 			</div>
 
-			<label class="translate__names">
+			<fieldset class="tr__group">
+				<legend class="tr__legend">Translation style</legend>
+				<div class="tr__modes">
+					{#each TRANSLATION_MODES as option (option)}
+						<label class="tr__mode" class:tr__mode--on={mode === option}>
+							<input type="radio" name="translation-mode" value={option} bind:group={mode} />
+							<span class="tr__mode-name">{TRANSLATION_MODE_META[option].label}</span>
+							<span class="tr__mode-note">{TRANSLATION_MODE_META[option].description}</span>
+						</label>
+					{/each}
+				</div>
+				{#if !provider.capabilities.modes}
+					<p class="tr__hint">
+						The on-device translator does not distinguish these. The setting is kept for when a
+						context-aware provider is configured.
+					</p>
+				{/if}
+			</fieldset>
+
+			<div class="tr__group">
+				<span class="tr__legend">Provider</span>
+				<p class="tr__provider">{provider.label}: {claim.headline}</p>
+				<p class="tr__privacy">{claim.privacy}</p>
+				{#if claim.limitation}
+					<p class="tr__limit">{claim.limitation}</p>
+				{/if}
+			</div>
+
+			<label class="tr__check">
 				<input type="checkbox" bind:checked={translateNames} />
 				<span>
 					Also translate character names
@@ -187,107 +268,145 @@
 				</span>
 			</label>
 
-			<p class="translate__meta">
-				{segments.length}
-				{segments.length === 1 ? 'passage' : 'passages'} to translate, on this device. Scene numbers,
-				formatting and the title page stay exactly as they are.
+			<label class="tr__check">
+				<input type="checkbox" bind:checked={translateTitlePage} />
+				<span>
+					Also translate title-page wording
+					<small>The work's title, the author and contact details are never translated.</small>
+				</span>
+			</label>
+
+			<p class="tr__meta">
+				{passageCount.toLocaleString()}
+				{passageCount === 1 ? 'passage' : 'passages'}, across {preview.sceneCount}
+				{preview.sceneCount === 1 ? 'scene' : 'scenes'}. Scene numbers and formatting are preserved.
+				{#if riskyCount > 0}
+					<strong
+						>{riskyCount.toLocaleString()} contain idiom, slang, sarcasm or strong language and will be
+						flagged for review.</strong
+					>
+				{/if}
 			</p>
-		{:else if phase.step === 'downloading'}
-			<p class="translate__status" role="status">
-				Downloading the {languageFor(targetTag)?.label ?? targetTag} language pack
+		{:else if step === 'running'}
+			<p class="tr__status" role="status">
+				{progress?.phase === 'preparing'
+					? `Preparing the ${targetLabel} translator`
+					: progress?.phase === 'paused'
+						? 'Paused'
+						: 'Translating screenplay'}
 			</p>
-			<div class="translate__bar" aria-hidden="true">
-				<span style={`width:${Math.round(phase.fraction * 100)}%`}></span>
+			<div
+				class="tr__bar"
+				role="progressbar"
+				aria-valuemin="0"
+				aria-valuemax="100"
+				aria-valuenow={percent}
+				aria-label="Translation progress"
+			>
+				<span style={`width:${Math.max(percent, 3)}%`}></span>
 			</div>
-		{:else if phase.step === 'translating'}
-			<p class="translate__status" role="status">
-				Translating {phase.total > 0 ? `${phase.done} of ${phase.total} passages` : ''}
+			<p class="tr__meta">
+				{#if progress && progress.sceneCount > 0 && progress.scene > 0}
+					Scene {progress.scene} of {progress.sceneCount} ·
+				{/if}
+				{(progress?.done ?? 0).toLocaleString()} / {(progress?.total ?? 0).toLocaleString()} passages
 			</p>
-			<div class="translate__bar" aria-hidden="true">
-				<span style={`width:${phase.total > 0 ? Math.round((phase.done / phase.total) * 100) : 4}%`}
-				></span>
-			</div>
 		{:else}
-			{@const pairs = samplePairs(phase.translations)}
-			<p class="translate__status" role="status">
-				Translated {phase.translations.size}
-				{phase.translations.size === 1 ? 'passage' : 'passages'}.
+			<p class="tr__status" role="status">
+				Translated {(progress?.total ?? 0).toLocaleString()} passages across {preview.sceneCount}
+				scenes.
 			</p>
-			{#if pairs.length > 0}
-				<ul class="translate__preview">
-					{#each pairs as [original, translated], index (original)}
-						<li class="motion-rise-sm" style={`--motion-index:${index}`}>
-							<span class="translate__original">{original}</span>
-							<span class="translate__translated">{translated}</span>
-						</li>
-					{/each}
-				</ul>
+
+			{#if reviewItems.length > 0}
+				<div class="tr__group">
+					<span class="tr__legend">Worth a look ({reviewItems.length})</span>
+					<p class="tr__hint">
+						These carry idiom, slang, sarcasm or strong language. This translator reads one passage
+						at a time, so it could not use the surrounding scene to choose.
+					</p>
+					<ul class="tr__review">
+						{#each reviewItems.slice(0, 8) as item (item.key)}
+							<li>
+								<span class="tr__source">{item.source}</span>
+								<span class="tr__target">{item.target}</span>
+								<span class="tr__flags">
+									{#if item.speaker}{item.speaker} ·
+									{/if}{item.reading.flags.join(', ')}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				</div>
 			{/if}
-			<p class="translate__meta">
+
+			<p class="tr__meta">
 				“{translatedTitle()}” will appear in your library next to the original.
 			</p>
 		{/if}
 
 		{#if error}
-			<p class="translate__error" role="alert">{error}</p>
+			<p class="tr__error" role="alert">{error}</p>
 		{/if}
 	</div>
 
 	{#snippet footer()}
-		{#if phase.step === 'review' || phase.step === 'creating'}
-			<Button variant="secondary" onclick={onclose} disabled={phase.step === 'creating'}>
-				Discard
-			</Button>
-			<Button onclick={() => void createCopy()} disabled={phase.step === 'creating'}>
-				{phase.step === 'creating' ? 'Creating copy' : 'Create translated copy'}
+		{#if step === 'running'}
+			{#if progress?.phase === 'paused'}
+				<Button variant="secondary" onclick={onclose}>Close</Button>
+				<Button onclick={() => void begin(true)}>Resume</Button>
+			{:else}
+				<Button variant="secondary" onclick={() => job?.cancel()}>Cancel</Button>
+				<Button variant="secondary" onclick={() => job?.pause()}>Pause</Button>
+			{/if}
+		{:else if step === 'review' || step === 'creating'}
+			<Button variant="secondary" onclick={onclose} disabled={step === 'creating'}>Discard</Button>
+			<Button onclick={() => void createCopy()} disabled={step === 'creating'}>
+				{step === 'creating' ? 'Creating project' : 'Create translated project'}
 			</Button>
 		{:else}
-			<Button variant="secondary" onclick={onclose} disabled={busy}>Cancel</Button>
-			<Button
-				onclick={() => void beginTranslation()}
-				disabled={busy || !targetTag || segments.length === 0}
-			>
-				{phase.step === 'configure' ? 'Translate' : 'Preparing'}
+			<Button variant="secondary" onclick={onclose}>Cancel</Button>
+			<Button onclick={() => void begin()} disabled={!targetTag || passageCount === 0}>
+				Translate
 			</Button>
 		{/if}
 	{/snippet}
 </Dialog>
 
 <style>
-	.translate {
+	.tr {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
 		min-height: 120px;
 	}
 
-	.translate__row {
+	.tr__row {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
 	}
 
-	.translate__from {
-		padding: 0 var(--space-3);
-		height: 40px;
+	.tr__from {
 		display: inline-flex;
 		align-items: center;
+		height: 40px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--color-border-subtle);
 		border-radius: var(--radius-md);
 		background: var(--color-surface-2);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		color: var(--color-text-secondary);
 	}
 
-	.translate__arrow {
+	.tr__arrow {
 		color: var(--color-text-muted);
 	}
 
-	.translate__field {
+	.tr__field {
 		flex: 1;
 	}
 
-	.translate__field select {
+	.tr__field select {
 		width: 100%;
 		height: 40px;
 		padding: 0 var(--space-3);
@@ -295,55 +414,129 @@
 		border-radius: var(--radius-md);
 		background: var(--color-surface-2);
 		color: var(--color-text-primary);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
+		cursor: pointer;
+	}
+
+	.tr__group {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		border: 0;
+		padding: 0;
+		margin: 0;
+	}
+
+	.tr__legend {
+		font-size: var(--text-2xs);
+		font-weight: var(--weight-semibold);
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--color-text-muted);
+		padding: 0;
+	}
+
+	.tr__modes {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+		gap: var(--space-2);
+	}
+
+	.tr__mode {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--color-border-subtle);
+		border-radius: var(--radius-md);
 		cursor: pointer;
 		transition: border-color var(--motion-duration-fast) var(--motion-ease-standard);
 	}
 
-	.translate__field select:hover {
-		border-color: var(--color-border-strong);
+	.tr__mode--on {
+		border-color: var(--color-accent);
 	}
 
-	.translate__names {
+	.tr__mode input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	/* The focus ring has to come back, since the radio itself is hidden. */
+	.tr__mode:focus-within {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.tr__mode-name {
+		font-size: var(--text-sm);
+		color: var(--color-text-primary);
+	}
+
+	.tr__mode-note,
+	.tr__hint {
+		font-size: var(--text-xs);
+		line-height: 1.5;
+		color: var(--color-text-muted);
+	}
+
+	.tr__provider {
+		font-size: var(--text-sm);
+		color: var(--color-text-primary);
+	}
+
+	.tr__privacy {
+		font-size: var(--text-xs);
+		color: var(--color-accent-bright);
+	}
+
+	.tr__limit {
+		font-size: var(--text-xs);
+		line-height: 1.5;
+		color: var(--color-text-muted);
+	}
+
+	.tr__check {
 		display: flex;
 		align-items: flex-start;
 		gap: var(--space-3);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		color: var(--color-text-primary);
 		cursor: pointer;
 	}
 
-	.translate__names input {
+	.tr__check input {
 		margin-top: 3px;
 		accent-color: var(--color-accent);
 	}
 
-	.translate__names small {
+	.tr__check small {
 		display: block;
 		margin-top: 2px;
 		font-size: var(--text-xs);
 		color: var(--color-text-muted);
 	}
 
-	.translate__meta {
+	.tr__meta {
 		font-size: var(--text-xs);
 		line-height: 1.5;
 		color: var(--color-text-muted);
 	}
 
-	.translate__status {
-		font-size: 0.875rem;
+	.tr__status {
+		font-size: var(--text-sm);
 		color: var(--color-text-secondary);
 	}
 
-	.translate__bar {
+	.tr__bar {
 		height: 4px;
 		border-radius: var(--radius-full);
 		background: var(--color-surface-3);
 		overflow: hidden;
 	}
 
-	.translate__bar span {
+	.tr__bar span {
 		display: block;
 		height: 100%;
 		border-radius: inherit;
@@ -351,7 +544,7 @@
 		transition: width var(--motion-duration-standard) var(--motion-ease-standard);
 	}
 
-	.translate__preview {
+	.tr__review {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
@@ -359,10 +552,10 @@
 		overflow-y: auto;
 	}
 
-	.translate__preview li {
+	.tr__review li {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: var(--space-3);
+		gap: var(--space-1) var(--space-3);
 		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--color-border-subtle);
 		border-radius: var(--radius-md);
@@ -370,17 +563,31 @@
 		line-height: 1.5;
 	}
 
-	.translate__original {
+	.tr__source {
 		color: var(--color-text-muted);
 	}
 
-	.translate__translated {
+	.tr__target {
 		color: var(--color-text-primary);
 	}
 
-	.translate__error {
-		font-size: 0.8125rem;
+	.tr__flags {
+		grid-column: 1 / -1;
+		font-size: var(--text-2xs);
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--color-text-muted);
+	}
+
+	.tr__error {
+		font-size: var(--text-sm);
 		line-height: 1.5;
 		color: var(--color-danger);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.tr__bar span {
+			transition: none;
+		}
 	}
 </style>

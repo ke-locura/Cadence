@@ -243,6 +243,8 @@ export function createScriptDocument(overrides: ScriptDocumentOverrides = {}): S
 			draftDate: null,
 			estimatedRuntimeMinutes: null,
 			pageCount: null,
+			// Null because a screenplay made here was written, not translated.
+			translation: null,
 			drafting: {
 				storyContext: '',
 				styleSamples: []

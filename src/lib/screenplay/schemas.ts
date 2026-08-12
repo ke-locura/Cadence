@@ -36,6 +36,29 @@ export const documentDraftingSettingsSchema = z.object({
 		.default([])
 });
 
+/**
+ * Where a translated screenplay came from.
+ *
+ * Recorded on the copy so the writer can tell, months later, which of two
+ * documents is the original and what produced the other one - including which
+ * provider saw the text, which is a privacy fact and not only a provenance one.
+ * Null on any screenplay that was written rather than translated, which is why
+ * it defaults to null rather than being required.
+ */
+export const translationProvenanceSchema = z.object({
+	sourceProjectId: z.string().min(1),
+	sourceLanguage: z.string().min(1),
+	targetLanguage: z.string().min(1),
+	providerId: z.string().min(1),
+	providerLabel: z.string().min(1),
+	/** True when the screenplay never left the device to be translated. */
+	onDevice: z.boolean(),
+	mode: z.enum(['natural', 'faithful', 'localized']),
+	translatedAt: isoDatetime,
+	/** Passages Cadence flagged as likely to have lost something. */
+	flaggedCount: z.number().int().nonnegative().default(0)
+});
+
 export const elementFormattingSchema = z.object({
 	bold: z.boolean(),
 	italic: z.boolean(),
@@ -178,7 +201,10 @@ export const scriptMetadataSchema = z.object({
 	drafting: documentDraftingSettingsSchema.default({
 		storyContext: '',
 		styleSamples: []
-	})
+	}),
+	// Defaulted so every screenplay written before translation recorded its
+	// provenance still parses, exactly as `drafting` above.
+	translation: translationProvenanceSchema.nullable().default(null)
 });
 
 export const scriptDocumentSchema = z

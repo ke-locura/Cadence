@@ -29,7 +29,8 @@ export type TranslatableKind =
 	| 'transition'
 	| 'shot'
 	| 'note'
-	| 'act_break';
+	| 'act_break'
+	| 'title_page_field';
 
 /**
  * Scene headings split into parts so the translator sees "ABANDONED CHURCH"
@@ -53,7 +54,23 @@ export interface ExtractOptions {
 	 * writer explicitly asks.
 	 */
 	translateCharacterNames?: boolean;
+	/**
+	 * Translate the descriptive parts of the title page.
+	 *
+	 * Off by default, and narrow when on: the work's title and the author's name
+	 * are identity rather than prose, and a writer who finds their own name
+	 * translated has been told something false about who wrote the screenplay.
+	 * Only the fields that are wording - the subtitle, the draft description, the
+	 * contact block's prose - are offered.
+	 */
+	translateTitlePage?: boolean;
 }
+
+/**
+ * Title-page fields that are identity and are never translated, even when
+ * title-page translation is on.
+ */
+const IDENTITY_FIELDS = new Set(['title', 'author', 'contact', 'copyright']);
 
 function hasText(value: string | null | undefined): value is string {
 	return typeof value === 'string' && value.trim().length > 0;
@@ -137,10 +154,23 @@ export function extractSegments(
 				}
 				break;
 			}
-			// Page breaks carry no prose. The title page names the work itself and
-			// is deliberately left in the language it was written in.
+			case 'title_page_field': {
+				if (
+					options.translateTitlePage &&
+					!IDENTITY_FIELDS.has(element.metadata.field) &&
+					hasText(element.text)
+				) {
+					segments.push({
+						elementId: element.id,
+						kind: 'title_page_field',
+						part: 'whole',
+						text: element.text.trim()
+					});
+				}
+				break;
+			}
+			// Page breaks carry no prose.
 			case 'page_break':
-			case 'title_page_field':
 				break;
 		}
 	}
@@ -153,6 +183,48 @@ export type TranslatedSegments = ReadonlyMap<string, string>;
 
 export function segmentKey(segment: Pick<TranslationSegment, 'elementId' | 'part'>): string {
 	return `${segment.elementId} ${segment.part}`;
+}
+
+/**
+ * Which scene each segment sits in, one-based, for progress the writer can
+ * place: "scene 47 of 149" locates the work in the script, where "1,842 of
+ * 4,102 passages" only locates it in the job.
+ */
+export function sceneIndexByKey(
+	document: ScriptDocument,
+	segments: readonly TranslationSegment[]
+): Map<string, number> {
+	const ordinalByScene = new Map<string, number>();
+	let ordinal = 0;
+	for (const element of document.elements) {
+		if (element.type !== 'scene_heading') continue;
+		const sceneId = element.sceneId ?? element.id;
+		if (!ordinalByScene.has(sceneId)) ordinalByScene.set(sceneId, (ordinal += 1));
+	}
+
+	const sceneByElement = new Map<string, number>();
+	for (const element of document.elements) {
+		const sceneId = element.sceneId;
+		if (sceneId && ordinalByScene.has(sceneId)) {
+			sceneByElement.set(element.id, ordinalByScene.get(sceneId)!);
+		}
+	}
+
+	const byKey = new Map<string, number>();
+	for (const segment of segments) {
+		const index = sceneByElement.get(segment.elementId);
+		if (index !== undefined) byKey.set(segmentKey(segment), index);
+	}
+	return byKey;
+}
+
+/** Total scenes in the document, for the denominator of that message. */
+export function sceneCount(document: ScriptDocument): number {
+	const ids = new Set<string>();
+	for (const element of document.elements) {
+		if (element.type === 'scene_heading') ids.add(element.sceneId ?? element.id);
+	}
+	return ids.size;
 }
 
 export interface ApplyOptions extends ExtractOptions {
@@ -230,7 +302,8 @@ export function applySegments(
 			}
 			case 'action':
 			case 'dialogue':
-			case 'note': {
+			case 'note':
+			case 'title_page_field': {
 				const text = translatedFor(element, 'whole');
 				return text ? { ...element, text } : element;
 			}
