@@ -28,6 +28,20 @@ export function newScreenplayRoute(): ResolvedPathname {
 }
 
 /**
+ * Creation, starting from a named template.
+ *
+ * Home offers the templates by name, and the choice travels in the URL so that
+ * "Feature Film" actually opens a feature. Built here rather than at the call
+ * site for the reason every helper in this file exists: a path assembled by
+ * hand is a path that can go somewhere that does not exist.
+ */
+export function newScreenplayFromTemplateRoute(format: string): ResolvedPathname {
+	return `${resolve('/projects/new')}?type=screenplay&format=${encodeURIComponent(
+		format
+	)}` as ResolvedPathname;
+}
+
+/**
  * `resolve()` substitutes route parameters verbatim, so an id containing `/`,
  * `?` or a space would escape its segment. Ids reach Cadence from local storage
  * and from imported `.cadence` manifests, neither of which is trusted to be

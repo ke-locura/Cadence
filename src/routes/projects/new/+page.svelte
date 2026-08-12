@@ -5,6 +5,9 @@
 	import { projectOpenRoute, projectsRoute } from '$lib/navigation/routes';
 	import type { Project } from '$lib/project/types';
 	import { runViewTransition } from '$lib/util/view-transitions';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
 
 	function onProjectCreated(project: Project): void {
 		void runViewTransition(() => goto(projectOpenRoute(project.id)));
@@ -28,7 +31,7 @@
 	</header>
 </main>
 
-<CreateProjectDialog onclose={onClose} oncreate={onProjectCreated} />
+<CreateProjectDialog onclose={onClose} oncreate={onProjectCreated} initialFormat={data.format} />
 
 <style>
 	.create-page {

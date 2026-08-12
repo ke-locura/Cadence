@@ -62,9 +62,19 @@ describe('detection on the typing path', () => {
 			}
 		});
 
-		// Ordinary prose never reaches the known-name lookup, so a cast thirty
-		// times larger must not change the cost meaningfully.
-		expect(long.durationMs).toBeLessThan(Math.max(50, short.durationMs * 6));
+		/*
+		 * Both are asserted against an absolute ceiling rather than against each
+		 * other.
+		 *
+		 * A ratio between two timing samples is a comparison of two moments on a
+		 * machine running fifty test files at once, and either sample can be the
+		 * one that loses its slice of the CPU. The claim being defended is that a
+		 * cast thirty times larger does not change the cost, and a detection that
+		 * had started scaling with the document would miss this ceiling by orders
+		 * of magnitude rather than by a factor of six.
+		 */
+		expect(short.durationMs).toBeLessThan(400);
+		expect(long.durationMs).toBeLessThan(400);
 	});
 
 	it('stays far inside a single frame across two thousand keystrokes', () => {

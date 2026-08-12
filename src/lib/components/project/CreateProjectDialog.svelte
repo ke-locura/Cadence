@@ -10,6 +10,7 @@
 		WRITING_MODES,
 		WRITING_MODE_META,
 		type Project,
+		type ProjectFormat,
 		type WritingMode
 	} from '$lib/project/types';
 
@@ -19,9 +20,23 @@
 		onhome?: () => void | Promise<void>;
 		/** Preselect a writing method, e.g. when opened from a specific entry point. */
 		initialWritingMode?: WritingMode;
+		/**
+		 * The template to build from, when the writer already chose one.
+		 *
+		 * Home offers the templates by name, so arriving here from "Feature Film"
+		 * must actually produce a feature. Defaults to a blank screenplay, which is
+		 * what this dialog has always created.
+		 */
+		initialFormat?: ProjectFormat;
 	}
 
-	let { onclose, oncreate, onhome, initialWritingMode = 'bound' }: Props = $props();
+	let {
+		onclose,
+		oncreate,
+		onhome,
+		initialWritingMode = 'bound',
+		initialFormat = 'blank'
+	}: Props = $props();
 
 	let title = $state('');
 	let author = $state('');
@@ -33,12 +48,12 @@
 
 	async function create(): Promise<void> {
 		if (creating) return;
-		// Both writing methods start from the exact same empty canonical screenplay
-		// (zero scenes); only the view that opens first differs.
+		// Both writing methods start from the same canonical screenplay; only the
+		// view that opens first differs. The template decides what is on the page.
 		const input = createProjectInputSchema.safeParse({
 			title,
 			author,
-			format: 'blank',
+			format: initialFormat,
 			writingMode
 		});
 		if (!input.success) {

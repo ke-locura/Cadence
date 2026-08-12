@@ -35,6 +35,11 @@
 	--color-surface-3: #211b34;
 	--color-surface-4: #2b2342;
 
+	/* The one warm value in a cold palette: the tint of a printed page.
+	   Used at low opacity as an edge on things that represent a script, so a
+	   stack of drafts reads as paper without anything being drawn as paper. */
+	--color-paper: #e8e4dc;
+
 	/* Borders carry a trace of the accent hue so panels feel part of one object. */
 	--color-border-subtle: #241e35;
 	--color-border-default: #352c4c;
@@ -162,6 +167,10 @@
 	--color-surface-2: #f1eef7;
 	--color-surface-3: #e8e3f0;
 	--color-surface-4: #ddd6e8;
+
+	/* On a light ground the paper tint would vanish, so it darkens to an ink
+	   colour and keeps doing the same job: marking the edge of a script. */
+	--color-paper: #8a8172;
 
 	--color-border-subtle: #e6e1ef;
 	--color-border-default: #d3cbe1;
