@@ -145,6 +145,47 @@ export const shotElementSchema = z.object({
 	...baseElementShape
 });
 
+/**
+ * Text centred on the page.
+ *
+ * A real element rather than an alignment flag on action, because it survives
+ * as a distinct thing through Fountain (`> text <`), FDX and the PDF, and an
+ * action block that happens to be centred would lose that on the first
+ * round trip.
+ */
+export const centeredElementSchema = z.object({
+	type: z.literal('centered'),
+	...baseElementShape
+});
+
+/**
+ * Song lyrics.
+ *
+ * Kept apart from dialogue on purpose. Lyrics are spoken by somebody but are
+ * not a speech: they have their own printed convention, they should not be
+ * counted as a character's dialogue in statistics, and forcing them into
+ * dialogue would attribute a song to whoever spoke last.
+ */
+export const lyricsElementSchema = z.object({
+	type: z.literal('lyrics'),
+	...baseElementShape
+});
+
+/**
+ * A structural heading: TEASER, ACT ONE, SEQUENCE A, whatever the writer uses.
+ *
+ * Writer-only. It organises the document and does not print, which is what
+ * separates it from `act_break` - an act break is production information that
+ * appears in the script. Depth mirrors Fountain's `#`, `##`, `###`.
+ */
+export const sectionElementSchema = z.object({
+	type: z.literal('section'),
+	...baseElementShape,
+	metadata: z.object({
+		depth: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(1)
+	})
+});
+
 export const noteElementSchema = z.object({
 	type: z.literal('note'),
 	...baseElementShape,
@@ -187,6 +228,9 @@ export const screenplayElementSchema = z.discriminatedUnion('type', [
 	parentheticalElementSchema,
 	transitionElementSchema,
 	shotElementSchema,
+	centeredElementSchema,
+	lyricsElementSchema,
+	sectionElementSchema,
 	noteElementSchema,
 	actBreakElementSchema,
 	pageBreakElementSchema,

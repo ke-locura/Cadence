@@ -11,7 +11,10 @@ import {
 	noteElementSchema,
 	pageBreakElementSchema,
 	parentheticalElementSchema,
+	centeredElementSchema,
+	lyricsElementSchema,
 	sceneHeadingElementSchema,
+	sectionElementSchema,
 	scriptDocumentSchema,
 	shotElementSchema,
 	titlePageFieldElementSchema,
@@ -75,6 +78,14 @@ const strictParentheticalElementSchema = parentheticalElementSchema
 	.strict();
 const strictTransitionElementSchema = transitionElementSchema.extend(boundedElementFields).strict();
 const strictShotElementSchema = shotElementSchema.extend(boundedElementFields).strict();
+const strictCenteredElementSchema = centeredElementSchema.extend(boundedElementFields).strict();
+const strictLyricsElementSchema = lyricsElementSchema.extend(boundedElementFields).strict();
+const strictSectionElementSchema = sectionElementSchema
+	.extend({
+		...boundedElementFields,
+		metadata: sectionElementSchema.shape.metadata.strict()
+	})
+	.strict();
 const strictNoteElementSchema = noteElementSchema
 	.extend({
 		...boundedElementFields,
@@ -108,6 +119,9 @@ export const cadenceScreenplayElementSchema = z.discriminatedUnion('type', [
 	strictParentheticalElementSchema,
 	strictTransitionElementSchema,
 	strictShotElementSchema,
+	strictCenteredElementSchema,
+	strictLyricsElementSchema,
+	strictSectionElementSchema,
 	strictNoteElementSchema,
 	strictActBreakElementSchema,
 	strictPageBreakElementSchema,

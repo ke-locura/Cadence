@@ -3,6 +3,7 @@ import type {
 	actBreakElementSchema,
 	actionElementSchema,
 	baseElementSchema,
+	centeredElementSchema,
 	characterElementSchema,
 	characterRelationshipSchema,
 	characterSchema,
@@ -11,11 +12,13 @@ import type {
 	draftingStyleSampleSchema,
 	elementFormattingSchema,
 	locationSchema,
+	lyricsElementSchema,
 	noteElementSchema,
 	pageBreakElementSchema,
 	parentheticalElementSchema,
 	sceneHeadingElementSchema,
 	sceneSchema,
+	sectionElementSchema,
 	scriptDocumentSchema,
 	scriptMetadataSchema,
 	screenplayElementSchema,
@@ -34,6 +37,9 @@ export type DialogueElement = z.infer<typeof dialogueElementSchema>;
 export type ParentheticalElement = z.infer<typeof parentheticalElementSchema>;
 export type TransitionElement = z.infer<typeof transitionElementSchema>;
 export type ShotElement = z.infer<typeof shotElementSchema>;
+export type CenteredElement = z.infer<typeof centeredElementSchema>;
+export type LyricsElement = z.infer<typeof lyricsElementSchema>;
+export type SectionElement = z.infer<typeof sectionElementSchema>;
 export type NoteElement = z.infer<typeof noteElementSchema>;
 export type ActBreakElement = z.infer<typeof actBreakElementSchema>;
 export type PageBreakElement = z.infer<typeof pageBreakElementSchema>;
@@ -45,6 +51,7 @@ export type SceneHeadingMetadata = SceneHeadingElement['metadata'];
 export type CharacterMetadata = CharacterElement['metadata'];
 export type DialogueMetadata = DialogueElement['metadata'];
 export type NoteMetadata = NoteElement['metadata'];
+export type SectionMetadata = SectionElement['metadata'];
 export type ActBreakMetadata = ActBreakElement['metadata'];
 export type PageBreakMetadata = PageBreakElement['metadata'];
 export type TitlePageFieldMetadata = TitlePageFieldElement['metadata'];

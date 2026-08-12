@@ -4,10 +4,12 @@ import type {
 	ActBreakMetadata,
 	ActionElement,
 	BaseElement,
+	CenteredElement,
 	CharacterElement,
 	CharacterMetadata,
 	DialogueElement,
 	DialogueMetadata,
+	LyricsElement,
 	ElementFormatting,
 	NoteElement,
 	NoteMetadata,
@@ -19,6 +21,8 @@ import type {
 	ScriptMetadata,
 	SceneHeadingElement,
 	SceneHeadingMetadata,
+	SectionElement,
+	SectionMetadata,
 	ShotElement,
 	TitlePageFieldElement,
 	TitlePageFieldMetadata,
@@ -140,6 +144,24 @@ export function createShot(overrides: BaseElementOverrides = {}): ShotElement {
 	return { ...createBaseElement('shot', overrides), type: 'shot' };
 }
 
+export function createCentered(overrides: BaseElementOverrides = {}): CenteredElement {
+	return { ...createBaseElement('centered', overrides), type: 'centered' };
+}
+
+export function createLyrics(overrides: BaseElementOverrides = {}): LyricsElement {
+	return { ...createBaseElement('lyrics', overrides), type: 'lyrics' };
+}
+
+export function createSection(
+	overrides: BaseElementOverrides & { metadata?: Partial<SectionMetadata> } = {}
+): SectionElement {
+	return {
+		...createBaseElement('section', overrides),
+		type: 'section',
+		metadata: { depth: 1, ...overrides.metadata }
+	};
+}
+
 export function createNote(
 	overrides: BaseElementOverrides & { metadata?: Partial<NoteMetadata> } = {}
 ): NoteElement {
@@ -200,6 +222,12 @@ export function createElementOfType(
 			return createTransition(overrides);
 		case 'shot':
 			return createShot(overrides);
+		case 'centered':
+			return createCentered(overrides);
+		case 'lyrics':
+			return createLyrics(overrides);
+		case 'section':
+			return createSection(overrides);
 		case 'note':
 			return createNote(overrides);
 		case 'act_break':

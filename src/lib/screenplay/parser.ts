@@ -5,7 +5,10 @@ import {
 	createActBreak,
 	createCharacterCue,
 	createDialogue,
+	createCentered,
+	createLyrics,
 	createNote,
+	createSection,
 	createPageBreak,
 	createParenthetical,
 	createSceneHeading,
@@ -150,9 +153,30 @@ export function parseFountain(source: string, options: FountainParseOptions = {}
 			}
 			continue;
 		}
+		/*
+		 * `>` is two things in Fountain and the closing `<` is what separates them:
+		 * `> TEXT <` is centred text, `> TEXT` is a transition. Reading both as a
+		 * transition, which is what this did before centred text existed, silently
+		 * turned every centred line into one.
+		 */
 		if (firstTrim.startsWith('>')) {
-			const text = firstTrim.replace(/^>\s*/, '').replace(/\s*<$/, '').toUpperCase();
-			elements.push(createTransition({ position: position++, sceneId: currentSceneId, text }));
+			const centred = /<\s*$/.test(firstTrim);
+			const text = firstTrim.replace(/^>\s*/, '').replace(/\s*<$/, '').trim();
+			elements.push(
+				centred
+					? createCentered({ position: position++, sceneId: currentSceneId, text })
+					: createTransition({
+							position: position++,
+							sceneId: currentSceneId,
+							text: text.toUpperCase()
+						})
+			);
+			continue;
+		}
+		// A run of lines each marked with a tilde is a lyric block.
+		if (firstTrim.startsWith('~')) {
+			const text = block.map((line) => line.trim().replace(/^~/, '')).join('\n');
+			elements.push(createLyrics({ position: position++, sceneId: currentSceneId, text }));
 			continue;
 		}
 		if (block.length === 1 && isUpperCaseCue(firstTrim) && /TO:$/.test(upper)) {
@@ -161,16 +185,40 @@ export function parseFountain(source: string, options: FountainParseOptions = {}
 			);
 			continue;
 		}
+		/*
+		 * Fountain has one syntax here and Cadence has two elements behind it.
+		 *
+		 * Fountain's `#` is a section heading, and Cadence has two elements behind
+		 * it: `section`, which is writer-only, and `act_break`, which is production
+		 * information that prints and has nowhere else to go in Fountain.
+		 *
+		 * Depth disambiguates them rather than a guess at the wording. A single `#`
+		 * is an act break, `##` and deeper are sections, and the serializer emits
+		 * them that way, so both survive a round trip instead of one of them being
+		 * read back as the other.
+		 */
 		if (firstTrim.startsWith('#')) {
+			const hashes = /^#+/.exec(firstTrim)?.[0].length ?? 1;
 			const label = firstTrim.replace(/^#+\s*/, '').trim();
-			elements.push(
-				createActBreak({
-					position: position++,
-					sceneId: currentSceneId,
-					text: label,
-					metadata: { label: label || null }
-				})
-			);
+			if (hashes === 1) {
+				elements.push(
+					createActBreak({
+						position: position++,
+						sceneId: currentSceneId,
+						text: label,
+						metadata: { label: label || null }
+					})
+				);
+			} else {
+				elements.push(
+					createSection({
+						position: position++,
+						sceneId: currentSceneId,
+						text: label,
+						metadata: { depth: Math.min(3, Math.max(1, hashes - 1)) as 1 | 2 | 3 }
+					})
+				);
+			}
 			continue;
 		}
 		if (block.length === 1 && /^\[\[.*\]\]$/.test(firstTrim)) {

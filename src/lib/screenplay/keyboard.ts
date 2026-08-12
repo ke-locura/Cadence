@@ -13,6 +13,11 @@ const ENTER_FLOW: Record<ElementType, ElementType> = {
 	dialogue: 'dialogue',
 	transition: 'scene_heading',
 	shot: 'action',
+	// Centred text and lyrics run in runs of their own, so Enter stays put.
+	centered: 'centered',
+	lyrics: 'lyrics',
+	// A section heads what follows; the next thing a writer types is the script.
+	section: 'action',
 	note: 'action',
 	act_break: 'scene_heading',
 	page_break: 'action',

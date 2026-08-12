@@ -6,6 +6,9 @@ import {
 	createParenthetical,
 	createSceneHeading,
 	createScriptDocument,
+	createCentered,
+	createLyrics,
+	createSection,
 	createShot,
 	createTitlePageField,
 	createTransition
@@ -23,7 +26,18 @@ const FDX_PARAGRAPH_TYPES = {
 	dialogue: 'Dialogue',
 	parenthetical: 'Parenthetical',
 	transition: 'Transition',
-	shot: 'Shot'
+	shot: 'Shot',
+	/*
+	 * Final Draft's own names for these three.
+	 *
+	 * "Lyrics" and "Centered" are real FDX paragraph types, so they map one to
+	 * one. "Section Heading" is Final Draft's structural heading and is the
+	 * closest legitimate home for a section: like ours it organises the document
+	 * rather than printing as script.
+	 */
+	centered: 'Centered',
+	lyrics: 'Lyrics',
+	section: 'Section Heading'
 } as const;
 
 type FdxElementType = keyof typeof FDX_PARAGRAPH_TYPES;
@@ -526,6 +540,15 @@ export function parseFdx(source: string, options: FdxParseOptions = {}): ScriptD
 						sceneId: currentSceneId
 					})
 				);
+				break;
+			case 'centered':
+				elements.push(createCentered({ position: position++, text, sceneId: currentSceneId }));
+				break;
+			case 'lyrics':
+				elements.push(createLyrics({ position: position++, text, sceneId: currentSceneId }));
+				break;
+			case 'section':
+				elements.push(createSection({ position: position++, text, sceneId: currentSceneId }));
 				break;
 			case 'action':
 				elements.push(createAction({ position: position++, text, sceneId: currentSceneId }));

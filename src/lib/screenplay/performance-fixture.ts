@@ -1,13 +1,16 @@
 import {
 	createAction,
 	createActBreak,
+	createCentered,
 	createCharacterCue,
 	createDialogue,
+	createLyrics,
 	createNote,
 	createPageBreak,
 	createParenthetical,
 	createSceneHeading,
 	createScriptDocument,
+	createSection,
 	createShot,
 	createTitlePageField,
 	createTransition
@@ -236,6 +239,46 @@ export function createPerformanceScreenplayFixture(): ScriptDocument {
 					position,
 					sceneId,
 					text: shot,
+					createdAt: FIXTURE_TIMESTAMP,
+					updatedAt: FIXTURE_TIMESTAMP
+				})
+			);
+		}
+		/*
+		 * The three newest element types, so the fixture keeps covering the whole
+		 * model. Seeded sparsely, on a few scenes rather than every one, because
+		 * they are punctuation in a screenplay rather than its body.
+		 */
+		if (sceneNumber % 17 === 0) {
+			add(
+				createSection({
+					id: fixtureId('section', sceneNumber),
+					position,
+					sceneId,
+					text: `SEQUENCE ${Math.ceil(sceneNumber / 17)}`,
+					metadata: { depth: 1 },
+					createdAt: FIXTURE_TIMESTAMP,
+					updatedAt: FIXTURE_TIMESTAMP
+				})
+			);
+		}
+		if (sceneNumber % 23 === 0) {
+			add(
+				createCentered({
+					id: fixtureId('centered', sceneNumber),
+					position,
+					sceneId,
+					text: 'THE END OF THE FIRST MOVEMENT',
+					createdAt: FIXTURE_TIMESTAMP,
+					updatedAt: FIXTURE_TIMESTAMP
+				})
+			);
+			add(
+				createLyrics({
+					id: fixtureId('lyrics', sceneNumber),
+					position,
+					sceneId,
+					text: 'And the river keeps its counsel\nAnd the morning keeps its light',
 					createdAt: FIXTURE_TIMESTAMP,
 					updatedAt: FIXTURE_TIMESTAMP
 				})

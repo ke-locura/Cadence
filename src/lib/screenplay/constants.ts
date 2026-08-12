@@ -6,6 +6,9 @@ export const ELEMENT_TYPES = [
 	'parenthetical',
 	'transition',
 	'shot',
+	'centered',
+	'lyrics',
+	'section',
 	'note',
 	'act_break',
 	'page_break',
@@ -13,6 +16,37 @@ export const ELEMENT_TYPES = [
 ] as const;
 
 export type ElementType = (typeof ELEMENT_TYPES)[number];
+
+/**
+ * Elements the writer sees and the audience never does.
+ *
+ * The single most important distinction in the element model, because it is
+ * what decides whether something reaches a production PDF. Fountain draws the
+ * same line: `#` sections and `=` synopses organise the writer's document and
+ * are omitted from printed output, while everything else is the screenplay.
+ *
+ * Notes were already writer-only. Sections join them. Act breaks deliberately
+ * do not: an act break is production information and prints.
+ *
+ * Every consumer that asks "does this go in the script" should ask this rather
+ * than listing types itself, so the answer cannot drift between the exporter,
+ * the statistics and the runtime engine.
+ */
+export const WRITER_ONLY_ELEMENT_TYPES = ['note', 'section'] as const;
+
+export type WriterOnlyElementType = (typeof WRITER_ONLY_ELEMENT_TYPES)[number];
+
+const WRITER_ONLY = new Set<string>(WRITER_ONLY_ELEMENT_TYPES);
+
+/** True when the element organises the document rather than being in it. */
+export function isWriterOnlyElement(type: ElementType): boolean {
+	return WRITER_ONLY.has(type);
+}
+
+/** How deep a section heading sits. Fountain's `#`, `##`, `###`. */
+export const SECTION_DEPTHS = [1, 2, 3] as const;
+
+export type SectionDepth = (typeof SECTION_DEPTHS)[number];
 
 export const CHARACTER_EXTENSIONS = ['V.O.', 'O.S.', 'O.C.', "CONT'D", 'PRE-LAP'] as const;
 

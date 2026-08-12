@@ -30,6 +30,21 @@ function serializeElementBody(element: ScreenplayElement): string[] {
 			return ['', `> ${element.text.trim().toUpperCase()}`];
 		case 'shot':
 			return ['', `!SHOT: ${element.text.trim().toUpperCase()}`];
+		// Fountain's native centred form.
+		case 'centered':
+			return ['', `> ${element.text.trim()} <`];
+		// Fountain marks each lyric line with a leading tilde.
+		case 'lyrics':
+			return ['', ...element.text.split(/\n/u).map((line) => `~${line.trimEnd()}`)];
+		/*
+		 * Sections are Fountain's own `#`, deeper levels adding hashes.
+		 *
+		 * Offset by one so a single `#` stays reserved for `act_break`, which has no
+		 * syntax of its own in Fountain. Depth one becomes `##`. The parser reads
+		 * the same rule back, so both elements survive the round trip.
+		 */
+		case 'section':
+			return ['', `${'#'.repeat(element.metadata.depth + 1)} ${element.text.trim()}`.trimEnd()];
 		case 'note':
 			return ['', `[[${element.text.trim()}]]`];
 		case 'act_break':

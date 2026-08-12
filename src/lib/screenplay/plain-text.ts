@@ -30,6 +30,17 @@ function plainElement(element: ScreenplayElement): string | null {
 			return `               ${parenthetical(element.text)}`;
 		case 'dialogue':
 			return `          ${element.text.replace(/\n/gu, '\n          ')}`;
+		/* Centred within the 60-character action measure. */
+		case 'centered': {
+			const line = element.text.trim();
+			const pad = Math.max(0, Math.floor((60 - line.length) / 2));
+			return `${' '.repeat(pad)}${line}`;
+		}
+		/* Lyrics keep their line breaks and sit on the dialogue indent. */
+		case 'lyrics':
+			return `          ${element.text.replace(/\n/gu, '\n          ')}`;
+		case 'section':
+			return element.text.trim().toUpperCase();
 		case 'note':
 			return `[[${element.text.trim()}]]`;
 		case 'act_break':

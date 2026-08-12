@@ -205,19 +205,41 @@ describe('the messy corpus', () => {
 });
 
 /**
- * Element types the canonical document model does not have.
+ * What the model now stores, and the one thing it deliberately does not.
  *
- * Task 01 asks for Centered, Lyrics, Section and Synopsis. `ELEMENT_TYPES` has
- * eleven members and none of them are these, so detection cannot return them
- * without the document model gaining them first. Pinned here so the gap is a
- * recorded decision rather than an oversight, and so this test starts failing
- * the day the model changes.
+ * This pin previously recorded that Centered, Lyrics, Section and Synopsis were
+ * all absent, and it failed the day three of them landed - which is exactly what
+ * it was for. Three are now real element types.
+ *
+ * Synopsis is not, and that is a decision rather than an omission. A scene
+ * heading already carries `summary`, which the outline and the scene inspector
+ * both edit; adding a synopsis element would have been a second place for the
+ * same fact to live and the two would eventually disagree.
  */
-describe('types the model does not yet have', () => {
-	it('cannot classify what the schema cannot store', async () => {
+describe('the element model', () => {
+	it('stores the three new screenplay elements', async () => {
 		const { ELEMENT_TYPES } = await import('./constants');
-		for (const missing of ['centered', 'lyrics', 'section', 'synopsis']) {
-			expect(ELEMENT_TYPES).not.toContain(missing);
+		for (const added of ['centered', 'lyrics', 'section']) {
+			expect(ELEMENT_TYPES).toContain(added);
 		}
+	});
+
+	it('keeps synopsis as scene metadata rather than an element', async () => {
+		const { ELEMENT_TYPES } = await import('./constants');
+		expect(ELEMENT_TYPES).not.toContain('synopsis');
+
+		// The canonical home for it, which is what an element type would duplicate.
+		const { createSceneHeading } = await import('./factories');
+		expect(createSceneHeading()).toHaveProperty('metadata.summary');
+	});
+
+	/** Sections organise the document; act breaks are production information. */
+	it('treats sections as writer-only and act breaks as script', async () => {
+		const { isWriterOnlyElement } = await import('./constants');
+		expect(isWriterOnlyElement('section')).toBe(true);
+		expect(isWriterOnlyElement('note')).toBe(true);
+		expect(isWriterOnlyElement('act_break')).toBe(false);
+		expect(isWriterOnlyElement('centered')).toBe(false);
+		expect(isWriterOnlyElement('lyrics')).toBe(false);
 	});
 });

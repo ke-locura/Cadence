@@ -76,6 +76,32 @@ export const US_LETTER_LAYOUT: ScreenplayLayoutConfig = {
 			alignment: 'right'
 		},
 		shot: { widthChars: 60, widthPt: 432, indentPt: 0, leadingLines: 1, alignment: 'left' },
+		/* Centred text spans the action measure and is centred within it. */
+		centered: {
+			widthChars: 60,
+			widthPt: 432,
+			indentPt: 0,
+			leadingLines: 1,
+			alignment: 'center'
+		},
+		/* Lyrics sit on the dialogue measure, which is where a song belongs on the
+		   page, but keep a leading line so a verse is not glued to what precedes it. */
+		lyrics: {
+			widthChars: 35,
+			widthPt: 252,
+			indentPt: 72,
+			leadingLines: 1,
+			alignment: 'left'
+		},
+		/* Writer-only, and therefore never measured into a production page. The
+		   metrics exist so the on-screen editor can lay it out. */
+		section: {
+			widthChars: 60,
+			widthPt: 432,
+			indentPt: 0,
+			leadingLines: 2,
+			alignment: 'left'
+		},
 		note: { widthChars: 60, widthPt: 432, indentPt: 0, leadingLines: 1, alignment: 'left' },
 		act_break: {
 			widthChars: 60,
