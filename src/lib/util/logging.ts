@@ -16,6 +16,8 @@ export type CadenceOperation =
 	| 'project-translate'
 	| 'project-file-export'
 	| 'project-file-import'
+	// The filmography route logs under this name in the bundle, verbatim.
+	| 'filmography'
 	// Required by the recovered craft singleton, which calls
 	// `logInternalError('craft-state-save', error)` verbatim in the bundle. The
 	// member is therefore recovered evidence of the newer generation's union

@@ -42,7 +42,17 @@ export function projectOpenRoute(projectId: string): ResolvedPathname {
 	return resolve('/projects/[projectId]', { projectId: pathSafe(projectId) });
 }
 
-export const GLOBAL_NAV_IDS = ['home', 'projects', 'new', 'import'] as const;
+/** A director's body of work. Reachable from anywhere, like the library. */
+export function filmographyRoute(): ResolvedPathname {
+	return resolve('/filmography');
+}
+
+/** A project's production journey: its stage, its craft log, its observations. */
+export function projectJourneyRoute(projectId: string): ResolvedPathname {
+	return resolve('/projects/[projectId]/journey', { projectId: pathSafe(projectId) });
+}
+
+export const GLOBAL_NAV_IDS = ['home', 'projects', 'new', 'import', 'filmography'] as const;
 export type GlobalNavId = (typeof GLOBAL_NAV_IDS)[number];
 
 export interface GlobalNavItem {
@@ -59,7 +69,8 @@ export interface GlobalNavItem {
 export function globalNav(): GlobalNavItem[] {
 	return [
 		{ id: 'home', label: 'Home', path: homeRoute(), icon: 'home' },
-		{ id: 'projects', label: 'Projects', path: projectsRoute(), icon: 'projects' }
+		{ id: 'projects', label: 'Projects', path: projectsRoute(), icon: 'projects' },
+		{ id: 'filmography', label: 'Filmography', path: filmographyRoute(), icon: 'film' }
 	];
 }
 
@@ -74,6 +85,7 @@ export function activeGlobalNav(pathname: string): GlobalNavId | null {
 	const path = pathname.replace(/\/+$/, '') || '/';
 	if (path === '/') return 'home';
 	if (path === '/import' || path.startsWith('/import/')) return 'import';
+	if (path === '/filmography' || path.startsWith('/filmography/')) return 'filmography';
 	if (path === '/projects/new') return 'new';
 	if (path === '/projects' || path.startsWith('/projects/')) return 'projects';
 	return null;

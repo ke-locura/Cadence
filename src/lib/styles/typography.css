@@ -8,6 +8,11 @@
  */
 
 :root {
+	/* Below `xs`, for the uppercase tracked legends that label a group of
+	   controls rather than say anything. Recovered verbatim from the archived
+	   token set; it extends the ramp downwards and changes no existing step. */
+	--text-3xs: 0.625rem;
+	--text-2xs: 0.6875rem;
 	--text-xs: 0.75rem;
 	--text-sm: 0.8125rem;
 	--text-base: 0.9375rem;
