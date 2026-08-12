@@ -2,7 +2,9 @@
 	import { onMount } from 'svelte';
 	import { Editor } from '@tiptap/core';
 	import {
+		collectCharacterNames,
 		cycleElementType,
+		detectElementType,
 		documentToProseMirror,
 		elementsToProseMirror,
 		elementLabel,
@@ -10,13 +12,17 @@
 		getSuggestions,
 		resolveEnterAction,
 		screenplayExtensions,
+		shouldAutoApply,
 		ELEMENT_TYPES,
+		type Detection,
 		type ElementType,
 		type ScreenplayElementCommand,
 		type SuggestionItem,
 		type SuggestionKind
 	} from '$lib/screenplay';
+	import ElementIndicator from './ElementIndicator.svelte';
 	import { matches, shortcut } from '$lib/shortcuts/registry';
+	import { scrollBehaviourFor, typewriterScrollTop } from '$lib/editor/typewriter';
 	import type { EditorScope, EditorSession } from '$lib/stores/editor-store.svelte';
 	import CharacterSuggestionMenu from './CharacterSuggestionMenu.svelte';
 	import SceneHeadingSuggestionMenu from './SceneHeadingSuggestionMenu.svelte';
@@ -29,6 +35,8 @@
 		ariaLabel?: string;
 		restoreElementId?: string | null;
 		restoreOffset?: number;
+		/** Keep the writing line at eye level as the writer types. */
+		typewriter?: boolean;
 	}
 
 	let {
@@ -36,7 +44,8 @@
 		scope = { kind: 'document' },
 		ariaLabel = 'Screenplay editor',
 		restoreElementId = null,
-		restoreOffset = 0
+		restoreOffset = 0,
+		typewriter = false
 	}: Props = $props();
 
 	function editorContent() {
@@ -67,6 +76,83 @@
 	let editor: Editor | null = null;
 	let appliedReloadToken = 0;
 	let restoringSelection = true;
+
+	/**
+	 * What Cadence thinks the current line is.
+	 *
+	 * Advisory. It drives the margin indicator, and it is allowed to reformat the
+	 * line only at the moment the writer leaves it, and only when the reading is
+	 * unambiguous. Nothing here reformats mid-word.
+	 */
+	let detection = $state<Detection | null>(null);
+
+	/**
+	 * Character names, refreshed on a timer rather than per keystroke.
+	 *
+	 * `session.document` is a new object after every edit, so caching on its
+	 * identity would never hit. Collecting names is a walk of the whole
+	 * screenplay, which is exactly the kind of work that must not happen between
+	 * two keypresses on a 150-page script.
+	 *
+	 * Being briefly stale is harmless: the list only ever *raises* confidence that
+	 * a line in capitals is a character cue, so a name typed half a second ago is
+	 * treated as unknown until the next refresh. That errs towards leaving the
+	 * writer's text alone, which is the direction this whole feature errs in.
+	 */
+	let knownCharacters: readonly string[] = [];
+	let namesTimer: ReturnType<typeof setTimeout> | null = null;
+	const NAME_REFRESH_MS = 400;
+
+	/**
+	 * Keep the writing line at eye level.
+	 *
+	 * Reads the caret's position from the view and asks the pure arithmetic in
+	 * `typewriter.ts` whether the page should move; that function returns null far
+	 * more often than a number, which is what stops this running on every
+	 * keystroke.
+	 *
+	 * `coordsAtPos` is a measurement of one position, not of the document, so the
+	 * cost does not grow with the length of the screenplay. Nothing here writes to
+	 * reactive state, so a scroll cannot feed back into another scroll.
+	 */
+	function keepCaretAtEyeLevel(): void {
+		if (!editor || !typewriter) return;
+		const scroller = host?.closest<HTMLElement>('[data-editor-scroll]') ?? null;
+		if (!scroller) return;
+
+		const head = editor.state.selection.head;
+		let caret: { top: number; bottom: number };
+		try {
+			caret = editor.view.coordsAtPos(head);
+		} catch {
+			// The position can be momentarily unresolvable mid-transaction. Doing
+			// nothing is correct; the next selection update will ask again.
+			return;
+		}
+
+		const box = scroller.getBoundingClientRect();
+		const next = typewriterScrollTop({
+			caretTop: caret.top - box.top,
+			caretHeight: Math.max(1, caret.bottom - caret.top),
+			viewportHeight: scroller.clientHeight,
+			scrollTop: scroller.scrollTop,
+			maxScrollTop: scroller.scrollHeight - scroller.clientHeight
+		});
+		if (next === null) return;
+
+		const reduced =
+			typeof window !== 'undefined' &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		scroller.scrollTo({ top: next, behavior: scrollBehaviourFor(reduced) });
+	}
+
+	function scheduleNameRefresh(): void {
+		if (namesTimer !== null) return;
+		namesTimer = setTimeout(() => {
+			namesTimer = null;
+			knownCharacters = collectCharacterNames(session.document.elements);
+		}, NAME_REFRESH_MS);
+	}
 
 	interface MenuPosition {
 		x: number;
@@ -276,6 +362,22 @@
 		});
 		const textThroughCaret = parent.textBetween(0, sel.$from.parentOffset, '\n', '\n');
 		updateSuggestions(elementType, textThroughCaret, Math.abs(sel.to - sel.from));
+
+		/*
+		 * Detection reads one line and one neighbour, never the document. The
+		 * previous block comes straight off the ProseMirror node at blockIndex - 1,
+		 * so the cost per keystroke is the length of the current line and nothing
+		 * more; the only whole-screenplay work, collecting character names, is on
+		 * the timer above.
+		 */
+		const previous = blockIndex > 0 ? state.doc.child(blockIndex - 1) : null;
+		detection = detectElementType(parent.textContent, {
+			previousType: previous ? coerceType(previous.attrs.elementType) : null,
+			previousHasText: (previous?.content.size ?? 0) > 0,
+			knownCharacters
+		});
+
+		keepCaretAtEyeLevel();
 	}
 
 	function acceptSuggestion(item: SuggestionItem, advanceCharacter = false): void {
@@ -419,6 +521,26 @@
 			return true;
 		}
 
+		/*
+		 * Reformat the finished line, on the way out of it.
+		 *
+		 * Enter is the only moment automatic formatting is allowed to change an
+		 * element type, because it is the only moment the writer is demonstrably
+		 * done with the line. Reformatting mid-word would move text under a
+		 * cursor that is still in it.
+		 *
+		 * Strong readings only. A writer who typed a slugline into an action block
+		 * gets it fixed; a writer who typed MAN IN HAT, which is equally a cue and
+		 * a shouted direction, is left alone. This returns false either way, so
+		 * Enter goes on to do its ordinary job and one undo takes the whole thing
+		 * back.
+		 */
+		if (event.key === 'Enter' && !event.shiftKey && !isEmpty && detection) {
+			if (shouldAutoApply(detection) && detection.type !== type) {
+				editor.chain().focus().setScreenplayBlockType(detection.type).run();
+			}
+		}
+
 		if (event.key === 'Tab') {
 			const direction = event.shiftKey ? 'backward' : 'forward';
 			const initial = cycleElementType(type, direction);
@@ -530,6 +652,7 @@
 				if (!editor) return;
 				if (scope.kind === 'document') session.onEditorUpdate(editor.getJSON());
 				else session.onScopedEditorUpdate(scope, editor.getJSON());
+				scheduleNameRefresh();
 				syncSelection();
 			},
 			onSelectionUpdate: () => syncSelection(),
@@ -609,7 +732,15 @@
 	});
 </script>
 
-<div bind:this={host} class="screenplay-page" data-testid="screenplay-page"></div>
+<div class="screenplay-frame">
+	<div bind:this={host} class="screenplay-page" data-testid="screenplay-page"></div>
+	<ElementIndicator
+		current={session.selection.elementType}
+		{detection}
+		overrideHint={shortcut('cycleElementForward').display}
+		onapply={(type) => editor?.chain().focus().applyScreenplayElement(type).run()}
+	/>
+</div>
 
 <span class="sr-only" aria-live="polite"
 	>Current element: {elementLabel(session.selection.elementType)}</span
@@ -666,6 +797,15 @@
 {/if}
 
 <style>
+	/*
+	 * The positioning context for the margin indicator, and nothing else. It has
+	 * no padding, background or size of its own, so wrapping the page in it
+	 * cannot change where a single line of the screenplay sits.
+	 */
+	.screenplay-frame {
+		position: relative;
+	}
+
 	.sr-only {
 		position: absolute;
 		width: 1px;

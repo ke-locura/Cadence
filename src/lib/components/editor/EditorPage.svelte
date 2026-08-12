@@ -40,6 +40,7 @@
 	bind:this={canvas}
 	class="screenplay-canvas"
 	data-testid="screenplay-canvas"
+	data-editor-scroll
 	onscroll={onScroll}
 >
 	<div class="screenplay-scaler" style="transform: scale({zoom});">
@@ -48,6 +49,7 @@
 				{session}
 				restoreElementId={workspace?.activeElementId}
 				restoreOffset={workspace?.cursorOffset ?? 0}
+				typewriter={workspace?.typewriter ?? false}
 			/>
 		</div>
 	</div>

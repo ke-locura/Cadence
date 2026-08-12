@@ -43,6 +43,7 @@ export class WorkspaceState {
 	// Transient state: never serialized.
 	navDrawerOpen = $state(false);
 	focusMode = $state(false);
+	typewriter = $state(false);
 	findOpen = $state(false);
 	settingsOpen = $state(false);
 	createOpen = $state(false);
@@ -303,6 +304,17 @@ export class WorkspaceState {
 
 	toggleFocus(): void {
 		this.focusMode = !this.focusMode;
+	}
+
+	/**
+	 * Typewriter mode is independent of focus mode on purpose.
+	 *
+	 * They solve different problems and a writer may want either, both or
+	 * neither: focus mode takes the room away, typewriter mode moves the page so
+	 * the writing line stays under the writer's eyes.
+	 */
+	toggleTypewriter(): void {
+		this.typewriter = !this.typewriter;
 	}
 
 	openFind(): void {
