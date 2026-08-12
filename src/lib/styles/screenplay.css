@@ -122,6 +122,49 @@
 	margin-left: var(--sp-shot-indent);
 }
 
+/* Centred text. Genuinely centred within the action measure rather than an
+   indent that happens to look middling. */
+.sp-block.sp-centered {
+	width: var(--sp-action-width);
+	font-style: normal;
+	text-transform: none;
+	margin-left: var(--sp-action-indent);
+	margin-top: var(--sp-line-height);
+	text-align: center;
+}
+
+/* Lyrics sit on the dialogue measure, which is where a song sits on a page,
+   and lean italic because that is the printed convention. Line breaks are
+   preserved: a verse loses its shape without them. */
+.sp-block.sp-lyrics {
+	width: var(--sp-dialogue-width);
+	text-transform: none;
+	margin-left: var(--sp-dialogue-indent);
+	margin-top: var(--sp-line-height);
+	font-style: italic;
+	white-space: pre-wrap;
+}
+
+/*
+ * A structural heading, and the only element here the audience never sees.
+ *
+ * Writer-only content is marked by a rule in the margin rather than by colour,
+ * so the distinction survives greyscale printing and does not rely on hue. It
+ * is quiet on purpose: a section is a signpost, not a title card.
+ */
+.sp-block.sp-section {
+	width: var(--sp-action-width);
+	font-style: normal;
+	margin-left: var(--sp-action-indent);
+	margin-top: calc(var(--sp-line-height) * 2);
+	padding-left: 0.75em;
+	border-left: 2px solid var(--color-accent-muted, currentColor);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	opacity: 0.75;
+}
+
 .sp-note {
 	width: var(--sp-note-width);
 	margin-top: var(--sp-line-height);

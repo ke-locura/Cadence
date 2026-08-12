@@ -4,7 +4,15 @@ import { nextElementTypeOnEnter } from './keyboard';
 export interface ScreenplayElementCommand {
 	type: Extract<
 		ElementType,
-		'scene_heading' | 'action' | 'character' | 'dialogue' | 'parenthetical' | 'transition'
+		| 'scene_heading'
+		| 'action'
+		| 'character'
+		| 'dialogue'
+		| 'parenthetical'
+		| 'transition'
+		| 'centered'
+		| 'lyrics'
+		| 'section'
 	>;
 	label: string;
 	toolbarLabel: string;
@@ -22,7 +30,18 @@ export const SCREENPLAY_ELEMENT_COMMANDS: readonly ScreenplayElementCommand[] = 
 		toolbarLabel: 'Parenthetical',
 		shortcut: 'Ctrl/Cmd + 5'
 	},
-	{ type: 'transition', label: 'Transition', toolbarLabel: 'Transition', shortcut: 'Ctrl/Cmd + 6' }
+	{ type: 'transition', label: 'Transition', toolbarLabel: 'Transition', shortcut: 'Ctrl/Cmd + 6' },
+	/*
+	 * The three structural elements, reachable from the element menu and the
+	 * command palette but deliberately absent from the toolbar below.
+	 *
+	 * A writer reaches for action, dialogue and a slugline constantly and for a
+	 * section a few times a script, so putting all nine in one row would cost the
+	 * common six their prominence to make the rare three marginally quicker.
+	 */
+	{ type: 'centered', label: 'Centered', toolbarLabel: 'Centered', shortcut: '' },
+	{ type: 'lyrics', label: 'Lyrics', toolbarLabel: 'Lyrics', shortcut: '' },
+	{ type: 'section', label: 'Section', toolbarLabel: 'Section', shortcut: '' }
 ] as const;
 
 export const TOOLBAR_ELEMENT_COMMANDS: readonly ScreenplayElementCommand[] = [
