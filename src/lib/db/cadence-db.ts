@@ -16,6 +16,7 @@ import {
 } from '$lib/project/types';
 import { workspaceRecordSchema, type WorkspaceRecord } from '$lib/workspace/schema';
 import { filmographyEntrySchema, type FilmographyEntry } from '$lib/craft/filmography';
+import { beatSchema, storyThreadSchema, type Beat, type StoryThread } from '$lib/beats/types';
 
 const isoDatetime = z.iso.datetime();
 
@@ -84,6 +85,8 @@ export class CadenceDatabase extends Dexie {
 	workspaces!: EntityTable<WorkspaceRecord, 'projectId'>;
 	entities!: EntityTable<StoredProjectEntities, 'projectId'>;
 	filmography!: EntityTable<FilmographyEntry, 'id'>;
+	beats!: EntityTable<Beat, 'id'>;
+	threads!: EntityTable<StoryThread, 'id'>;
 
 	constructor() {
 		super('cadence');
@@ -241,6 +244,34 @@ export class CadenceDatabase extends Dexie {
 						comment.label ??= null;
 					});
 			});
+		/*
+		 * v8 adds beats and story threads.
+		 *
+		 * A beat is a separate entity from an annotation rather than another
+		 * `kind` on the comments table, because the two have opposite lifetimes.
+		 * An annotation is a mark on the screenplay and cannot outlive the passage
+		 * it marks; a beat is an idea that usually exists before there is a scene
+		 * and must survive that scene being cut.
+		 *
+		 * `sceneId` is indexed so the outline can ask which beats belong to a
+		 * scene without walking the project, and `archivedAt` so the board can
+		 * exclude what has been put away. Purely additive: no existing table is
+		 * touched and there is nothing to backfill, since no project has beats yet.
+		 */
+		this.version(8).stores({
+			projects: 'id, updatedAt, status, projectType, productionStage',
+			documents: 'id, projectId',
+			snapshots: 'id, documentId, projectId, createdAt',
+			sessions: 'id, projectId, startedAt',
+			notes: 'id, projectId',
+			comments:
+				'id, projectId, documentId, threadId, sceneId, elementId, status, parentId, createdAt, kind, [projectId+status], [projectId+documentId], [projectId+kind], [threadId+createdAt]',
+			workspaces: 'projectId, updatedAt',
+			entities: 'projectId, updatedAt',
+			filmography: '++id, projectId, completedAt, sortOrder',
+			beats: 'id, projectId, sceneId, status, archivedAt, [projectId+status], [projectId+sceneId]',
+			threads: 'id, projectId'
+		});
 	}
 }
 
@@ -259,5 +290,7 @@ export const validators = {
 	writingSessionSchema,
 	scriptCommentSchema,
 	workspaceRecordSchema,
-	filmographyEntrySchema
+	filmographyEntrySchema,
+	beatSchema,
+	storyThreadSchema
 };

@@ -8,3 +8,5 @@ export * as notesRepo from './repositories/notes';
 export * as commentsRepo from './repositories/comments';
 export * as workspacesRepo from './repositories/workspaces';
 export * as filmographyRepo from './repositories/filmography';
+export * as beatsRepo from './repositories/beats';
+export * from '$lib/beats/types';
