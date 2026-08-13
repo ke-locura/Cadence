@@ -21,6 +21,7 @@
 		type SuggestionKind
 	} from '$lib/screenplay';
 	import ElementIndicator from './ElementIndicator.svelte';
+	import AnnotationLayer from './AnnotationLayer.svelte';
 	import { matches, shortcut } from '$lib/shortcuts/registry';
 	import { applyTypewriterScroll } from '$lib/editor/typewriter';
 	import type { EditorScope, EditorSession } from '$lib/stores/editor-store.svelte';
@@ -102,6 +103,11 @@
 	let knownCharacters: readonly string[] = [];
 	let namesTimer: ReturnType<typeof setTimeout> | null = null;
 	const NAME_REFRESH_MS = 400;
+
+	/** What the writer has selected, for the annotation actions. */
+	let passage = $state<{ elementId: string; sceneId: string | null; text: string } | null>(null);
+	/** Bumped whenever the document changes, so markers re-measure. */
+	let layoutRevision = $state(0);
 
 	/** The heading currently washed by an arrival from the outline. */
 	let flashedNode: HTMLElement | null = null;
@@ -367,6 +373,21 @@
 			previousHasText: (previous?.content.size ?? 0) > 0,
 			knownCharacters
 		});
+
+		/*
+		 * A selection worth acting on is one that spans text inside a single
+		 * block. Anything else - a caret, or a drag across several elements -
+		 * has no single anchor to attach an annotation to.
+		 */
+		const size = Math.abs(sel.to - sel.from);
+		passage =
+			size > 0 && elementId
+				? {
+						elementId,
+						sceneId: element?.sceneId ?? null,
+						text: state.doc.textBetween(sel.from, sel.to, ' ')
+					}
+				: null;
 
 		keepCaretAtEyeLevel();
 	}
@@ -678,6 +699,7 @@
 				if (scope.kind === 'document') session.onEditorUpdate(editor.getJSON());
 				else session.onScopedEditorUpdate(scope, editor.getJSON());
 				scheduleNameRefresh();
+				layoutRevision += 1;
 				syncSelection();
 			},
 			onSelectionUpdate: () => syncSelection(),
@@ -759,6 +781,13 @@
 
 <div class="screenplay-frame">
 	<div bind:this={host} class="screenplay-page" data-testid="screenplay-page"></div>
+	<AnnotationLayer
+		{host}
+		projectId={session.project.id}
+		documentId={session.document.id}
+		revision={layoutRevision}
+		selection={passage}
+	/>
 	<ElementIndicator
 		current={session.selection.elementType}
 		{detection}
