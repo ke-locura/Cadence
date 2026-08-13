@@ -8,6 +8,51 @@ const optionalOffset = z.number().int().nonnegative().nullable().optional().defa
 export const SCRIPT_COMMENT_STATUSES = ['open', 'resolved'] as const;
 export type ScriptCommentStatus = (typeof SCRIPT_COMMENT_STATUSES)[number];
 
+/**
+ * What an annotation is.
+ *
+ * All three live in this one table, because they are the same object with
+ * different intent: a span of the screenplay, anchored, with a colour and
+ * sometimes words attached. Splitting them into separate stores would have
+ * duplicated the anchoring, the threading and the resolve state three times
+ * over, and the three copies would eventually disagree about what a valid
+ * anchor is.
+ *
+ * The differences are behavioural rather than structural. A note carries a
+ * discussion and can be resolved. A highlight marks a passage and its body is
+ * optional. A bookmark is a place to come back to and is primarily a title.
+ */
+export const ANNOTATION_KINDS = ['note', 'highlight', 'bookmark'] as const;
+export type AnnotationKind = (typeof ANNOTATION_KINDS)[number];
+
+/**
+ * The default palette, and what writers usually mean by each.
+ *
+ * Meanings are conventions rather than rules: the colour is stored, the
+ * interpretation belongs to the writer, and nothing in Cadence behaves
+ * differently because a highlight is orange.
+ */
+export const ANNOTATION_COLORS = [
+	'yellow',
+	'blue',
+	'green',
+	'pink',
+	'orange',
+	'indigo',
+	'red'
+] as const;
+export type AnnotationColor = (typeof ANNOTATION_COLORS)[number];
+
+export const ANNOTATION_COLOR_MEANINGS: Record<AnnotationColor, string> = {
+	yellow: 'Revisit',
+	blue: 'Research',
+	green: 'Production',
+	pink: 'Dialogue',
+	orange: 'Continuity',
+	indigo: 'Theme',
+	red: 'Urgent'
+};
+
 export const SCRIPT_COMMENT_BODY_MAX_LENGTH = 4_000;
 export const SCRIPT_COMMENT_AUTHOR_NAME_MAX_LENGTH = 120;
 
@@ -75,6 +120,17 @@ export const scriptCommentSchema = z
 		authorName,
 		createdAt: isoDatetime,
 		updatedAt: isoDatetime,
+		/*
+		 * Defaulted, without exception, so that every comment written before
+		 * annotations existed still parses. Those rows are all notes, which is
+		 * simply what they were, so the default is a statement of fact rather than
+		 * a guess. Schema version 7 backfills the same value physically.
+		 */
+		kind: z.enum(ANNOTATION_KINDS).default('note'),
+		/** Null for notes, which take their colour from their status instead. */
+		color: z.enum(ANNOTATION_COLORS).nullable().default(null),
+		/** A short name, which is what a bookmark is mostly made of. */
+		label: z.string().trim().max(120).nullable().default(null),
 		status: z.enum(SCRIPT_COMMENT_STATUSES),
 		resolvedAt: isoDatetime.nullable(),
 		threadId: id,
@@ -126,7 +182,10 @@ export const createScriptCommentInputSchema = z
 		body: commentBody,
 		authorId: id,
 		authorName,
-		parentId: optionalAnchorId
+		parentId: optionalAnchorId,
+		kind: z.enum(ANNOTATION_KINDS).optional().default('note'),
+		color: z.enum(ANNOTATION_COLORS).nullable().optional().default(null),
+		label: z.string().trim().max(120).nullable().optional().default(null)
 	})
 	.superRefine(validateRange);
 

@@ -201,6 +201,46 @@ export class CadenceDatabase extends Dexie {
 						project.filmographyEntryId ??= null;
 					});
 			});
+		/*
+		 * v7 gives annotations a kind.
+		 *
+		 * Highlights and bookmarks are the same object as a note - an anchored span
+		 * with a colour and sometimes words - so they share this table rather than
+		 * getting stores of their own. Three copies of the anchoring and threading
+		 * rules would eventually disagree about what a valid anchor is.
+		 *
+		 * `scriptCommentSchema` defaults `kind` to 'note', so reads already work
+		 * without this migration; the backfill exists so the value is physically
+		 * stored and therefore indexable, which is what lets the highlight manager
+		 * ask for one kind without walking every comment in the project.
+		 *
+		 * Every row that predates this version is a note: the product had no other
+		 * kind of annotation, so the backfill is a statement of fact. Additive and
+		 * idempotent, and versions 1 to 6 are untouched.
+		 */
+		this.version(7)
+			.stores({
+				projects: 'id, updatedAt, status, projectType, productionStage',
+				documents: 'id, projectId',
+				snapshots: 'id, documentId, projectId, createdAt',
+				sessions: 'id, projectId, startedAt',
+				notes: 'id, projectId',
+				comments:
+					'id, projectId, documentId, threadId, sceneId, elementId, status, parentId, createdAt, kind, [projectId+status], [projectId+documentId], [projectId+kind], [threadId+createdAt]',
+				workspaces: 'projectId, updatedAt',
+				entities: 'projectId, updatedAt',
+				filmography: '++id, projectId, completedAt, sortOrder'
+			})
+			.upgrade(async (transaction) => {
+				await transaction
+					.table('comments')
+					.toCollection()
+					.modify((comment: Partial<ScriptComment>) => {
+						comment.kind ??= 'note';
+						comment.color ??= null;
+						comment.label ??= null;
+					});
+			});
 	}
 }
 

@@ -1,3 +1,4 @@
+import type { AnnotationColor, AnnotationKind } from '$lib/comments/types';
 import { getDb, type CadenceDatabase } from '../cadence-db';
 import {
 	createScriptCommentInputSchema,
@@ -117,6 +118,9 @@ export async function createComment(input: CreateScriptCommentInput): Promise<Sc
 			id,
 			projectId: validated.projectId,
 			documentId: validated.documentId,
+			kind: validated.kind,
+			color: validated.color,
+			label: validated.label,
 			...anchor,
 			body: validated.body,
 			authorId: validated.authorId,
@@ -139,6 +143,8 @@ export interface ListCommentsOptions {
 	status?: ScriptCommentStatus;
 	/** Omit to include every level; pass null for thread roots only. */
 	parentId?: string | null;
+	/** Omit for every annotation; pass one to list only notes, highlights or bookmarks. */
+	kind?: AnnotationKind;
 }
 
 export async function listComments(
@@ -152,6 +158,7 @@ export async function listComments(
 			(comment) => options.documentId === undefined || comment.documentId === options.documentId
 		)
 		.filter((comment) => options.status === undefined || comment.status === options.status)
+		.filter((comment) => options.kind === undefined || comment.kind === options.kind)
 		.filter((comment) => options.parentId === undefined || comment.parentId === options.parentId)
 		.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
@@ -252,5 +259,69 @@ export async function deleteComment(projectId: string, id: string): Promise<numb
 		}
 		await db.comments.bulkDelete([...ids]);
 		return ids.size;
+	});
+}
+
+/*
+ * The annotation surface.
+ *
+ * Thin wrappers rather than a second repository: highlights, bookmarks and
+ * notes are one kind of row with one set of rules, and every one of these ends
+ * up in `createComment` so the anchoring, the thread invariants and the
+ * document check are applied once.
+ */
+
+/** Mark a passage. The body is the note a writer may attach to the mark. */
+export async function createHighlight(
+	input: Omit<CreateScriptCommentInput, 'kind'> & { color: AnnotationColor }
+): Promise<ScriptComment> {
+	return createComment({ ...input, kind: 'highlight' });
+}
+
+/** A place to come back to. The label is what the manager lists it by. */
+export async function createBookmark(
+	input: Omit<CreateScriptCommentInput, 'kind'> & { label: string }
+): Promise<ScriptComment> {
+	return createComment({ ...input, kind: 'bookmark' });
+}
+
+/** A note, which is what every comment written before annotations existed is. */
+export async function createNote(
+	input: Omit<CreateScriptCommentInput, 'kind'>
+): Promise<ScriptComment> {
+	return createComment({ ...input, kind: 'note' });
+}
+
+export async function listAnnotations(
+	projectId: string,
+	kind: AnnotationKind,
+	options: Omit<ListCommentsOptions, 'kind'> = {}
+): Promise<ScriptComment[]> {
+	return listComments(projectId, { ...options, kind });
+}
+
+/**
+ * Change the colour or the label without touching the body.
+ *
+ * Separate from `updateComment` because that one is about editing what a note
+ * says, and carries the version check that protects a discussion from being
+ * overwritten. Recolouring a highlight is not that.
+ */
+export async function updateAnnotationMarking(
+	projectId: string,
+	id: string,
+	patch: { color?: AnnotationColor | null; label?: string | null }
+): Promise<ScriptComment> {
+	const db = getDb();
+	return db.transaction('rw', db.comments, async () => {
+		const existing = await requireProjectComment(db, projectId, id);
+		const next = scriptCommentSchema.parse({
+			...existing,
+			color: patch.color === undefined ? existing.color : patch.color,
+			label: patch.label === undefined ? existing.label : patch.label,
+			updatedAt: currentIso()
+		});
+		await db.comments.put(next);
+		return next;
 	});
 }
