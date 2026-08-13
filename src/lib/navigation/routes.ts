@@ -66,6 +66,11 @@ export function projectJourneyRoute(projectId: string): ResolvedPathname {
 	return resolve('/projects/[projectId]/journey', { projectId: pathSafe(projectId) });
 }
 
+/** Where the writer develops the story around the screenplay. */
+export function projectDeskRoute(projectId: string): ResolvedPathname {
+	return resolve('/projects/[projectId]/desk', { projectId: pathSafe(projectId) });
+}
+
 export const GLOBAL_NAV_IDS = ['home', 'projects', 'new', 'import', 'filmography'] as const;
 export type GlobalNavId = (typeof GLOBAL_NAV_IDS)[number];
 
