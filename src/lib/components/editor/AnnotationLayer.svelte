@@ -179,8 +179,15 @@
 	});
 </script>
 
-<!-- Markers live in the page's own coordinate space, beside the text. -->
-<div class="markers" aria-label="Annotations">
+<!--
+	Markers live in the page's own coordinate space, beside the text.
+
+	The container carries a role because `aria-label` on a bare div is prohibited
+	and simply ignored: without it the group of markers had a name nothing could
+	read. `group` is the honest description of what this is - a set of related
+	controls in the margin.
+-->
+<div class="markers" role="group" aria-label="Annotations">
 	{#each placed as annotation (annotation.id)}
 		{@const Icon = KIND_ICON[annotation.kind]}
 		<button

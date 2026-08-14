@@ -22,7 +22,13 @@ export type CadenceOperation =
 	// `logInternalError('craft-state-save', error)` verbatim in the bundle. The
 	// member is therefore recovered evidence of the newer generation's union
 	// rather than a name invented here.
-	| 'craft-state-save';
+	| 'craft-state-save'
+	// The story graph reads once and writes per change, so the two are named
+	// separately: a failed read leaves the panels empty, a failed write leaves
+	// what is on screen ahead of what is stored, and they need different copy.
+	| 'story-load'
+	| 'story-write'
+	| 'branch-write';
 
 function errorName(error: unknown): string {
 	return error instanceof Error ? error.name || 'Error' : 'UnknownError';

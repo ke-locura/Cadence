@@ -3,6 +3,13 @@ import { CARD_STATUSES, deriveScenes, type ScriptDocument } from '$lib/screenpla
 import { WRITING_MODES, type WritingMode } from '$lib/project/types';
 
 export const WORKSPACE_SCHEMA_VERSION = 1;
+/**
+ * The panels that live beside the screenplay.
+ *
+ * Adding members is backwards compatible: a workspace saved before a view
+ * existed simply never names it, and `activeView` still parses. Removing one
+ * would not be, which is why nothing is ever removed from here casually.
+ */
 export const WORKSPACE_VIEWS = [
 	'script',
 	'outline',
@@ -11,10 +18,43 @@ export const WORKSPACE_VIEWS = [
 	'notes',
 	'history',
 	'statistics',
-	'runtime'
+	'runtime',
+	'context',
+	'props',
+	'beats'
 ] as const;
 
 export type WorkspaceView = (typeof WORKSPACE_VIEWS)[number];
+
+/**
+ * The wide surfaces, which take the body rather than the rail.
+ *
+ * A dependency graph or a pacing heatmap in a 340px column would be a diagram
+ * of a diagram. These open where the screenplay is, and hand it straight back.
+ */
+export const STORY_DECK_VIEWS = [
+	'graph',
+	'dependencies',
+	'pacing',
+	'timeline',
+	'threads',
+	'branches',
+	'query',
+	'health'
+] as const;
+
+export type StoryDeckView = (typeof STORY_DECK_VIEWS)[number];
+
+export const STORY_DECK_TITLES: Record<StoryDeckView, string> = {
+	graph: 'Story Graph',
+	dependencies: 'Dependencies',
+	pacing: 'Pacing',
+	timeline: 'Timeline',
+	threads: 'Story Threads',
+	branches: 'Branches',
+	query: 'Story Inspector',
+	health: 'Story Health'
+};
 
 const boundedId = z.string().min(1).max(160);
 
@@ -36,6 +76,19 @@ export const workspaceRecordSchema = z
 		boundScrollTop: z.number().finite().nonnegative().default(0),
 		cardScrollTop: z.number().finite().nonnegative().default(0),
 		collapsedSceneIds: z.array(boundedId).max(10_000).default([]),
+		/*
+		 * Story-graph position. All four are defaulted so a workspace saved before
+		 * the graph existed still parses, and the defaults describe what those
+		 * workspaces were: sidecar showing, no deck open, main draft.
+		 *
+		 * The sidecar defaults to open because a writer who has never seen it
+		 * cannot decide to open it; it is quiet enough to earn its place, and one
+		 * click puts it away for good.
+		 */
+		sidecarOpen: z.boolean().default(true),
+		deckView: z.enum(STORY_DECK_VIEWS).nullable().default(null),
+		/** Null is the main draft. A branch id that no longer exists is cleared. */
+		activeBranchId: boundedId.nullable().default(null),
 		updatedAt: z.iso.datetime()
 	})
 	.strict();

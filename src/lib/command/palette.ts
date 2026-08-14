@@ -18,11 +18,20 @@
  */
 
 import type { EditorSession } from '$lib/stores/editor-store.svelte';
+import type { StoryState } from '$lib/stores/story-store.svelte';
 import type { WorkspaceState } from '$lib/stores/workspace-store.svelte';
-import type { WorkspaceView } from '$lib/workspace/schema';
+import { STORY_DECK_TITLES, STORY_DECK_VIEWS, type WorkspaceView } from '$lib/workspace/schema';
+import type { StoryRef } from '$lib/story/types';
 import { rank, type Ranked } from './fuzzy';
 
-export type CommandGroup = 'Go to' | 'Write' | 'Revise' | 'Analyze' | 'Output' | 'Scene';
+export type CommandGroup =
+	| 'Go to'
+	| 'Write'
+	| 'Revise'
+	| 'Analyze'
+	| 'Output'
+	| 'Scene'
+	| 'Story';
 
 export interface Command {
 	id: string;
@@ -39,7 +48,7 @@ export interface EntityResult {
 	id: string;
 	title: string;
 	/** What kind of thing this is, shown as the row's group. */
-	kind: 'Scene' | 'Character' | 'Location';
+	kind: 'Scene' | 'Character' | 'Location' | 'Prop' | 'Beat' | 'Thread';
 	detail?: string;
 	run: () => void;
 }
@@ -51,10 +60,16 @@ export type PaletteRow =
 export interface PaletteContext {
 	session: EditorSession;
 	workspace: WorkspaceState;
+	/** The story graph, when the palette is opened from the workspace. */
+	story?: StoryState;
 	/** Chord hints, read from the shortcut registry by the caller. */
 	hints?: Partial<Record<string, string>>;
 	/** Opens a named dialog the shell owns, e.g. export or snapshots. */
 	openDialog?: (name: 'print' | 'translate' | 'settings') => void;
+	/** Show an object in the inspector and sidecar. */
+	openObject?: (ref: StoryRef) => void;
+	/** Open the Find References dialog for an object. */
+	findReferences?: (ref: StoryRef) => void;
 }
 
 const VIEW_TITLES: Record<Exclude<WorkspaceView, 'script'>, string> = {
@@ -64,7 +79,10 @@ const VIEW_TITLES: Record<Exclude<WorkspaceView, 'script'>, string> = {
 	notes: 'Notes & Comments',
 	history: 'History',
 	statistics: 'Statistics',
-	runtime: 'Runtime'
+	runtime: 'Runtime',
+	context: 'Object Inspector',
+	props: 'Props',
+	beats: 'Beats'
 };
 
 /**
@@ -167,6 +185,99 @@ export function buildCommands(context: PaletteContext): Command[] {
 		}
 	);
 
+	/*
+	 * The story surfaces, by name.
+	 *
+	 * Every deck view earns a command, because a surface reachable only by
+	 * remembering which navigation group it lives in is a surface most writers
+	 * will never find twice.
+	 */
+	for (const view of STORY_DECK_VIEWS) {
+		commands.push({
+			id: `deck:${view}`,
+			title: `Open ${STORY_DECK_TITLES[view]}`,
+			group: 'Story',
+			hint: view === 'graph' ? hints.storyGraph : undefined,
+			run: () => workspace.openDeck(view)
+		});
+	}
+
+	commands.push({
+		id: 'story:context',
+		title: workspace.sidecarOpen ? 'Hide story context' : 'Show story context',
+		group: 'Story',
+		hint: hints.storyContext,
+		run: () => workspace.toggleSidecar()
+	});
+
+	const story = context.story;
+	if (story) {
+		const selection = story.selection;
+		const selectedNode = selection ? story.graph.resolve(selection) : null;
+
+		commands.push(
+			{
+				id: 'story:findReferences',
+				title: selectedNode
+					? `Find references to ${selectedNode.title}`
+					: 'Find references to the current scene',
+				group: 'Story',
+				enabled: Boolean(context.findReferences) && (selectedNode !== null || hasScenes),
+				run: () => {
+					const target: StoryRef | null =
+						selection ??
+						(session.activeSceneId ? { kind: 'scene', id: session.activeSceneId } : null);
+					if (target) context.findReferences?.(target);
+				}
+			},
+			{
+				id: 'story:goToCharacter',
+				title: 'Go to the character at the cursor',
+				group: 'Story',
+				enabled: Boolean(context.openObject) && story.graph.characters.length > 0,
+				run: () => {
+					// The cue that owns the caret, which is what "this character" means
+					// while the writer is inside a speech.
+					const elementId = session.selection.elementId;
+					const element = story.graph.document.elements.find((entry) => entry.id === elementId);
+					const name =
+						element?.type === 'character' ? element.metadata.name.trim().toUpperCase() : null;
+					const fallback = story.graph.scene(session.activeSceneId)?.characters[0] ?? null;
+					const target = name ?? fallback;
+					if (target) context.openObject?.({ kind: 'character', id: target });
+				}
+			},
+			{
+				id: 'story:goToLocation',
+				title: 'Go to this scene’s location',
+				group: 'Story',
+				enabled: Boolean(context.openObject) && hasScenes,
+				run: () => {
+					const location = story.graph.scene(session.activeSceneId)?.location;
+					if (location) context.openObject?.({ kind: 'location', id: location });
+				}
+			},
+			{
+				id: 'story:createBranch',
+				title: 'Create a branch from here',
+				group: 'Story',
+				run: () => workspace.openDeck('branches')
+			},
+			{
+				id: 'story:continuity',
+				title: 'Run a continuity check',
+				group: 'Story',
+				run: () => workspace.openDeck('health')
+			},
+			{
+				id: 'story:linkSetup',
+				title: 'Link a setup to its payoff',
+				group: 'Story',
+				run: () => workspace.openDeck('dependencies')
+			}
+		);
+	}
+
 	if (openDialog) {
 		commands.push(
 			{
@@ -211,7 +322,7 @@ function stepScene(session: EditorSession, offset: 1 | -1): void {
  * `scrollToScene`, which is the navigation the outline already uses.
  */
 export function buildEntities(context: PaletteContext): EntityResult[] {
-	const { session, workspace } = context;
+	const { session, workspace, story, openObject } = context;
 	const entities: EntityResult[] = [];
 
 	for (const scene of session.scenes) {
@@ -220,17 +331,30 @@ export function buildEntities(context: PaletteContext): EntityResult[] {
 			title: scene.heading,
 			kind: 'Scene',
 			detail: `Scene ${scene.number} · p.${scene.page}`,
-			run: () => session.scrollToScene(scene.headingElementId)
+			run: () => {
+				openObject?.({ kind: 'scene', id: scene.id });
+				session.scrollToScene(scene.headingElementId);
+			}
 		});
 	}
 
+	/*
+	 * Go to Definition, for a character.
+	 *
+	 * Choosing a character used to open the character panel; now it opens *that
+	 * character*, in the inspector, with their scenes, beats and relationships.
+	 * The panel is still there for browsing the whole cast.
+	 */
 	for (const character of session.characters) {
 		entities.push({
 			id: `character:${character.name}`,
 			title: character.name,
 			kind: 'Character',
 			detail: `${character.dialogueCount} ${character.dialogueCount === 1 ? 'line' : 'lines'}`,
-			run: () => workspace.selectView('characters')
+			run: () => {
+				if (openObject) openObject({ kind: 'character', id: character.name });
+				else workspace.selectView('characters');
+			}
 		});
 	}
 
@@ -240,8 +364,47 @@ export function buildEntities(context: PaletteContext): EntityResult[] {
 			title: location.name,
 			kind: 'Location',
 			detail: `${location.sceneCount} ${location.sceneCount === 1 ? 'scene' : 'scenes'}`,
-			run: () => workspace.selectView('locations')
+			run: () => {
+				if (openObject) openObject({ kind: 'location', id: location.name });
+				else workspace.selectView('locations');
+			}
 		});
+	}
+
+	// Props, beats and threads exist only once the story graph is loaded, which
+	// is why they are behind the optional context rather than always present.
+	if (story) {
+		for (const prop of story.props) {
+			entities.push({
+				id: `prop:${prop.id}`,
+				title: prop.name,
+				kind: 'Prop',
+				detail: `${prop.appearances.length} ${prop.appearances.length === 1 ? 'scene' : 'scenes'}`,
+				run: () => openObject?.({ kind: 'prop', id: prop.id })
+			});
+		}
+
+		for (const beat of story.beats) {
+			entities.push({
+				id: `beat:${beat.id}`,
+				title: beat.title,
+				kind: 'Beat',
+				detail: beat.sceneId
+					? (story.graph.scene(beat.sceneId)?.heading ?? 'Scene removed')
+					: 'Not yet written',
+				run: () => openObject?.({ kind: 'beat', id: beat.id })
+			});
+		}
+
+		for (const thread of story.threads) {
+			entities.push({
+				id: `thread:${thread.id}`,
+				title: thread.title,
+				kind: 'Thread',
+				detail: 'Story thread',
+				run: () => openObject?.({ kind: 'thread', id: thread.id })
+			});
+		}
 	}
 
 	return entities;

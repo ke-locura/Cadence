@@ -1,5 +1,5 @@
 import { getDb, type StoredDocument } from '../cadence-db';
-import type { ScriptDocument } from '$lib/screenplay';
+import { scriptDocumentSchema, type ScriptDocument } from '$lib/screenplay';
 import type { Project } from '$lib/project/types';
 
 export async function getDocument(id: string): Promise<ScriptDocument | undefined> {
@@ -12,13 +12,26 @@ export async function getDocumentByProject(projectId: string): Promise<ScriptDoc
 	return stored?.document;
 }
 
-/** Persist the canonical document. Stored whole so recovery is a single read. */
+/**
+ * Write the canonical screenplay.
+ *
+ * The document is parsed on the way in, which validates it and - just as
+ * importantly - produces plain objects. A `ScriptDocument` read out of Svelte
+ * state is a deep proxy, and IndexedDB cannot structured-clone a proxy: it
+ * throws `DataCloneError` and the write is lost. Parsing here means no caller
+ * can hit that by handing over something reactive.
+ *
+ * `saveProjectAndDocument` deliberately does not parse: it is the autosave path
+ * and its caller has already parsed, so a second deep clone per keystroke-
+ * triggered save would be paid for nothing.
+ */
 export async function saveDocument(document: ScriptDocument): Promise<void> {
+	const parsed = scriptDocumentSchema.parse(document);
 	const stored: StoredDocument = {
-		id: document.id,
-		projectId: document.projectId,
-		document,
-		updatedAt: document.updatedAt
+		id: parsed.id,
+		projectId: parsed.projectId,
+		document: parsed,
+		updatedAt: parsed.updatedAt
 	};
 	await getDb().documents.put(stored);
 }

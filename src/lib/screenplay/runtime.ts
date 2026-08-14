@@ -84,6 +84,27 @@ export interface RuntimeBreakdownEntry {
 	share: number;
 }
 
+/**
+ * One scene's priced screen time, before it is summed into a total.
+ *
+ * Extracted so the pacing telemetry can ask what a single scene costs without
+ * a second implementation of the same arithmetic. A pacing curve that
+ * disagreed with the runtime panel about how long a scene plays would be worse
+ * than no curve at all, so there is exactly one place that decides.
+ */
+export interface SceneRuntimeBuckets {
+	dialogue: number;
+	action: number;
+	structure: number;
+	/** Everything above, summed. */
+	seconds: number;
+	words: number;
+	dialogueWords: number;
+	actionWords: number;
+	montage: boolean;
+	silent: boolean;
+}
+
 export interface RuntimeEstimate {
 	/** Best estimate in whole minutes, excluding titles and credits. */
 	minutes: number;
@@ -188,6 +209,91 @@ function round(value: number): number {
 }
 
 /**
+ * Price one scene, applying its own pacing multipliers.
+ *
+ * Pure, and the single authority on what a scene costs. `estimateRuntime` sums
+ * these; the pacing telemetry reads them one at a time. Neither is allowed its
+ * own copy of the rules.
+ */
+export function sceneRuntimeBuckets(
+	members: readonly ScreenplayElement[],
+	heading: string | null
+): SceneRuntimeBuckets {
+	let dialogue = 0;
+	let action = 0;
+	let structure = 0;
+	let hasDialogue = false;
+	let sceneWords = 0;
+	let dialogueWords = 0;
+	let actionWords = 0;
+
+	for (const element of members) {
+		if (element.archived) continue;
+		const seconds = elementSeconds(element);
+		const words = countWords(element.text);
+		sceneWords += words;
+		if (element.type === 'dialogue' || element.type === 'parenthetical') {
+			dialogue += seconds;
+			if (element.type === 'dialogue') {
+				dialogueWords += words;
+				if (words > 0) hasDialogue = true;
+			}
+		} else if (element.type === 'action') {
+			action += seconds;
+			actionWords += words;
+		} else {
+			structure += seconds;
+		}
+	}
+
+	const played = dialogue + action + structure;
+	if (played <= 0) {
+		return {
+			dialogue: 0,
+			action: 0,
+			structure: 0,
+			seconds: 0,
+			words: sceneWords,
+			dialogueWords,
+			actionWords,
+			montage: false,
+			silent: false
+		};
+	}
+
+	let multiplier = 1;
+	let montage = false;
+	let silent = false;
+	if (heading && MONTAGE_PATTERN.test(heading)) {
+		multiplier *= MONTAGE_COMPRESSION;
+		montage = true;
+	} else if (!hasDialogue && sceneWords > 0 && sceneWords <= SILENT_SCENE_MAX_WORDS) {
+		// Montage already compresses; a silent montage must not also expand.
+		multiplier *= SILENT_SCENE_EXPANSION;
+		silent = true;
+	}
+
+	// Short scenes pay a fixed cut cost, spread across their buckets so the
+	// breakdown stays consistent with the total.
+	const overhead = played < SHORT_SCENE_SECONDS ? SHORT_SCENE_SECONDS - played : 0;
+	const priced = {
+		dialogue: dialogue * multiplier,
+		action: action * multiplier,
+		structure: structure * multiplier + overhead
+	};
+
+	return {
+		...priced,
+		seconds: priced.dialogue + priced.action + priced.structure,
+		words: sceneWords,
+		dialogueWords,
+		actionWords,
+		montage,
+		silent
+	};
+}
+
+/**
  * Estimate screen time for a screenplay, excluding titles and credits.
  *
  * Returns zeroed values for an empty document rather than throwing, so the
@@ -219,48 +325,15 @@ export function estimateRuntime(
 	let montageScenes = 0;
 	let silentScenes = 0;
 
-	/** Applies a scene's pacing multipliers to each of its buckets in place. */
+	/** Adds one scene's priced buckets to the running totals. */
 	function addScene(members: ScreenplayElement[], heading: string | null): void {
-		let dialogue = 0;
-		let action = 0;
-		let structure = 0;
-		let hasDialogue = false;
-		let sceneWords = 0;
-
-		for (const element of members) {
-			if (element.archived) continue;
-			const seconds = elementSeconds(element);
-			sceneWords += countWords(element.text);
-			if (element.type === 'dialogue' || element.type === 'parenthetical') {
-				dialogue += seconds;
-				if (element.type === 'dialogue' && countWords(element.text) > 0) hasDialogue = true;
-			} else if (element.type === 'action') {
-				action += seconds;
-			} else {
-				structure += seconds;
-			}
-		}
-
-		const played = dialogue + action + structure;
-		if (played <= 0) return;
-
-		let multiplier = 1;
-		if (heading && MONTAGE_PATTERN.test(heading)) {
-			multiplier *= MONTAGE_COMPRESSION;
-			montageScenes += 1;
-		} else if (!hasDialogue && sceneWords > 0 && sceneWords <= SILENT_SCENE_MAX_WORDS) {
-			// Montage already compresses; a silent montage must not also expand.
-			multiplier *= SILENT_SCENE_EXPANSION;
-			silentScenes += 1;
-		}
-
-		// Short scenes pay a fixed cut cost, spread across their buckets so the
-		// breakdown stays consistent with the total.
-		const overhead = played < SHORT_SCENE_SECONDS ? SHORT_SCENE_SECONDS - played : 0;
-
-		buckets.dialogue += dialogue * multiplier;
-		buckets.action += action * multiplier;
-		buckets.structure += structure * multiplier + overhead;
+		const scene = sceneRuntimeBuckets(members, heading);
+		if (scene.seconds <= 0) return;
+		if (scene.montage) montageScenes += 1;
+		if (scene.silent) silentScenes += 1;
+		buckets.dialogue += scene.dialogue;
+		buckets.action += scene.action;
+		buckets.structure += scene.structure;
 	}
 
 	if (scenes.length === 0) {

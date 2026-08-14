@@ -8,15 +8,22 @@
 	import HistoryPanel from './HistoryPanel.svelte';
 	import StatisticsPanel from './StatisticsPanel.svelte';
 	import RuntimePanel from './RuntimePanel.svelte';
+	import ObjectInspector from '$lib/components/story/ObjectInspector.svelte';
+	import PropsPanel from '$lib/components/story/PropsPanel.svelte';
+	import BeatsPanel from '$lib/components/story/BeatsPanel.svelte';
 	import type { EditorSession } from '$lib/stores/editor-store.svelte';
+	import type { StoryState } from '$lib/stores/story-store.svelte';
 	import type { WorkspaceState, WorkspaceView } from '$lib/stores/workspace-store.svelte';
+	import type { StoryRef } from '$lib/story/types';
 
 	interface Props {
 		session: EditorSession;
 		workspace: WorkspaceState;
+		story: StoryState;
+		onopenobject: (ref: StoryRef) => void;
 	}
 
-	let { session, workspace }: Props = $props();
+	let { session, workspace, story, onopenobject }: Props = $props();
 
 	const TITLES: Record<Exclude<WorkspaceView, 'script'>, string> = {
 		outline: 'Outline',
@@ -25,8 +32,22 @@
 		notes: 'Notes & Comments',
 		history: 'History',
 		statistics: 'Statistics',
-		runtime: 'Runtime'
+		runtime: 'Runtime',
+		context: 'Object',
+		props: 'Props',
+		beats: 'Beats'
 	};
+
+	/** What the object panel shows: whatever the graph currently has selected. */
+	const inspected = $derived<StoryRef | null>(
+		story.selection ??
+			(session.selection.sceneId ? { kind: 'scene', id: session.selection.sceneId } : null)
+	);
+
+	function goToScene(sceneId: string): void {
+		const heading = story.graph.headingOf(sceneId);
+		if (heading) session.scrollToScene(heading);
+	}
 
 	const title = $derived(
 		workspace.activeView === 'script' ? 'Inspector' : TITLES[workspace.activeView]
@@ -63,6 +84,21 @@
 			<StatisticsPanel {session} />
 		{:else if workspace.activeView === 'runtime'}
 			<RuntimePanel document={session.document} pageCount={session.statistics.pages} />
+		{:else if workspace.activeView === 'context'}
+			{#if inspected}
+				<ObjectInspector
+					graph={story.graph}
+					target={inspected}
+					onopen={onopenobject}
+					ongoto={goToScene}
+				/>
+			{:else}
+				<p class="inspector__empty">Put the cursor in a scene to inspect it.</p>
+			{/if}
+		{:else if workspace.activeView === 'props'}
+			<PropsPanel {story} ongoto={goToScene} onopen={onopenobject} />
+		{:else if workspace.activeView === 'beats'}
+			<BeatsPanel {session} {story} ongoto={goToScene} onopen={onopenobject} />
 		{:else}
 			<OutlinePanel {session} {workspace} />
 		{/if}
@@ -120,5 +156,11 @@
 		height: 1px;
 		background: var(--color-border-subtle);
 		margin: var(--space-2) var(--space-3);
+	}
+
+	.inspector__empty {
+		padding: var(--space-4);
+		font-size: 0.8125rem;
+		color: var(--color-text-muted);
 	}
 </style>

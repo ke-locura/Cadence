@@ -186,6 +186,18 @@ function archiveInspectorFor(view: WorkspaceRecord['activeView']): ArchiveInspec
 			return 'outline';
 		case 'runtime':
 			return 'statistics';
+		/*
+		 * The story-graph panels have no word in the archive's vocabulary, and
+		 * inventing one would make a .cadence file that older Cadence cannot read.
+		 * The archive's job is to carry the screenplay safely between versions, so
+		 * these travel as `outline` - the neutral structural view that every
+		 * version has - and the project reopens there rather than failing to open.
+		 * Which panel was showing is the least valuable thing in the file.
+		 */
+		case 'context':
+		case 'props':
+		case 'beats':
+			return 'outline';
 		default:
 			return view;
 	}

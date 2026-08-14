@@ -5,6 +5,7 @@ import {
 	createAction,
 	createNote,
 	deriveLocations,
+	formatCharacterCue,
 	deriveOutline,
 	deriveScenes,
 	estimateElementPages,
@@ -96,6 +97,26 @@ export type InsertSceneDraftSessionResult =
 	{ ok: true; firstElementId: string | null } | { ok: false; error: string };
 
 /**
+ * Where this session's screenplay is written.
+ *
+ * The main draft writes to the canonical documents row, exactly as it always
+ * has. A branch writes to its own row and nowhere else, which is what makes
+ * branching non-destructive: no edit made while a branch is open can reach the
+ * main draft, and no code path here can be talked into writing both.
+ *
+ * Snapshots and the project's page count belong to the main draft only. A
+ * project's recorded length is the length of the screenplay it *is*, not of an
+ * experiment someone happens to have open.
+ */
+export interface DocumentSink {
+	kind: 'main' | 'branch';
+	/** The branch row being written, when this is a branch sink. */
+	branchId: string | null;
+	label: string;
+	save: (document: ScriptDocument, stats: DocumentStatistics) => Promise<void>;
+}
+
+/**
  * Build a safety-snapshot label that always fits the named-draft limit, keeping
  * the prefix intact so the reason for the snapshot stays readable in history.
  */
@@ -159,6 +180,9 @@ export class EditorSession {
 	characters = $derived<CharacterUsage[]>(collectCharacterUsage(this.document));
 	statistics = $state<DocumentStatistics>() as DocumentStatistics;
 	searchMatches = $derived<SearchMatch[]>(findMatches(this.document, this.search));
+
+	/** Null while the main draft is open. See `DocumentSink`. */
+	sink = $state<DocumentSink | null>(null);
 
 	private bridge: EditorBridge | null = null;
 	private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -327,6 +351,7 @@ export class EditorSession {
 		const version = this.changeVersion;
 		const document = scriptDocumentSchema.parse(this.document);
 		const project = this.project;
+		const sink = this.sink;
 		let failed = false;
 		this.saveStatus = 'saving';
 		this.saveError = null;
@@ -338,6 +363,19 @@ export class EditorSession {
 			}
 			const stats = this.refreshStatistics(document);
 			this.sessionTracker.recordPageCount(stats.pages);
+
+			// A branch writes to its own row and stops there: no project row, no
+			// snapshot, no page count. Everything below this block belongs to the
+			// main draft, which is the only screenplay the project *is*.
+			if (sink && sink.kind === 'branch') {
+				await sink.save(document, stats);
+				if (this.disposed) return;
+				this.savedVersion = Math.max(this.savedVersion, version);
+				this.saveStatus = this.savedVersion === this.changeVersion ? 'saved' : 'unsaved';
+				this.lastSavedAt = nowIso();
+				return;
+			}
+
 			const updatedProject = projectSchema.parse({
 				...project,
 				pageCount: stats.pages,
@@ -450,6 +488,108 @@ export class EditorSession {
 			throw new Error('A screenplay change targeted a different project.');
 		}
 		this.replaceDocument(scriptDocumentSchema.parse(next), reload);
+	}
+
+	/**
+	 * Open a different screenplay in this session: the main draft, or a branch.
+	 *
+	 * The pending save for the *previous* source is flushed first, so switching
+	 * away from a branch cannot strand its last few keystrokes. The switch itself
+	 * is not a change - `changeVersion` is reset to match `savedVersion` - because
+	 * the incoming document is already exactly what storage holds, and marking it
+	 * dirty would write a branch's contents straight back over itself.
+	 */
+	async openDocumentSource(sink: DocumentSink | null, document: ScriptDocument): Promise<boolean> {
+		if (this.disposed) return false;
+		await this.saveNow();
+		if (this.saveStatus === 'error') return false;
+		this.sink = sink;
+		this.document = scriptDocumentSchema.parse(document);
+		this.sessionTracker.resetWordBaseline(this.document);
+		this.reloadToken += 1;
+		this.refreshStatistics();
+		this.changeVersion = this.savedVersion;
+		this.saveStatus = 'saved';
+		this.saveError = null;
+		return true;
+	}
+
+	/** What the writer is editing right now, for the branch indicator. */
+	get sourceLabel(): string {
+		return this.sink?.label ?? 'Main draft';
+	}
+
+	get onBranch(): boolean {
+		return this.sink?.kind === 'branch';
+	}
+
+	/**
+	 * Rename a character everywhere the screenplay names them.
+	 *
+	 * Only character cues move. An action line reading "John crosses the room"
+	 * is prose, and Cadence cannot tell whether that John is the character or a
+	 * different one, so it is left exactly as written. Renaming what the software
+	 * is certain about and leaving what it is not is the only honest behaviour;
+	 * quietly rewriting prose would be a find-and-replace wearing a rename's
+	 * clothes.
+	 *
+	 * Returns how many cues were rewritten, so the caller can say so.
+	 */
+	renameCharacter(from: string, to: string): number {
+		const source = from.trim().toUpperCase();
+		const target = to.trim().toUpperCase();
+		if (source.length === 0 || target.length === 0 || source === target) return 0;
+
+		let renamed = 0;
+		const elements = this.document.elements.map((element) => {
+			if (element.type !== 'character') return element;
+			if (element.metadata.name.trim().toUpperCase() !== source) return element;
+			renamed += 1;
+			return {
+				...element,
+				text: formatCharacterCue(target, element.metadata.extension),
+				metadata: { ...element.metadata, name: target }
+			};
+		});
+		if (renamed === 0) return 0;
+		this.replaceDocument(buildDocument(this.document, elements), true);
+		return renamed;
+	}
+
+	/**
+	 * Rename a location in every scene heading that uses it.
+	 *
+	 * The heading is rebuilt from its parsed parts rather than string-replaced,
+	 * so "INT. DINER - NIGHT" becomes "INT. BLUEBIRD DINER - NIGHT" and a scene
+	 * whose *time of day* happens to contain the old word is untouched.
+	 */
+	renameLocation(from: string, to: string): number {
+		const source = from.trim().toUpperCase();
+		const target = to.trim().toUpperCase();
+		if (source.length === 0 || target.length === 0 || source === target) return 0;
+
+		let renamed = 0;
+		const elements = this.document.elements.map((element) => {
+			if (element.type !== 'scene_heading') return element;
+			const parsed = parseSceneHeading(element.text);
+			const current = (element.metadata.location ?? parsed.location ?? '').toUpperCase();
+			if (current !== source) return element;
+			renamed += 1;
+			const prefix = element.metadata.interiorExterior ?? parsed.interiorExterior;
+			const time = element.metadata.timeOfDay ?? parsed.timeOfDay;
+			const text = [prefix ? `${prefix} ` : '', target, time ? ` - ${time}` : '']
+				.join('')
+				.trim()
+				.toUpperCase();
+			return {
+				...element,
+				text,
+				metadata: { ...element.metadata, location: target }
+			};
+		});
+		if (renamed === 0) return 0;
+		this.replaceDocument(buildDocument(this.document, elements), true);
+		return renamed;
 	}
 
 	private documentWithTitle(title: string): ScriptDocument {

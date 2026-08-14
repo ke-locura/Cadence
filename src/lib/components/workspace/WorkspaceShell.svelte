@@ -17,10 +17,18 @@
 	import ProjectSettingsDialog from '$lib/components/project/ProjectSettingsDialog.svelte';
 	import CreateProjectDialog from '$lib/components/project/CreateProjectDialog.svelte';
 	import PrintPreviewDialog from '$lib/components/editor/PrintPreviewDialog.svelte';
-	import { notesRepo, projectsRepo } from '$lib/db';
+	import ActiveContextBar from '$lib/components/story/ActiveContextBar.svelte';
+	import ContextSidecar from '$lib/components/story/ContextSidecar.svelte';
+	import StoryDeck from '$lib/components/story/StoryDeck.svelte';
+	import ReferencesDialog from '$lib/components/story/ReferencesDialog.svelte';
+	import RenameEntityDialog from '$lib/components/story/RenameEntityDialog.svelte';
+	import { documentsRepo, notesRepo, projectsRepo } from '$lib/db';
+	import { scriptDocumentSchema } from '$lib/screenplay';
 	import { projectOpenRoute, projectsRoute } from '$lib/navigation/routes';
-	import type { EditorSession } from '$lib/stores/editor-store.svelte';
+	import type { DocumentSink, EditorSession } from '$lib/stores/editor-store.svelte';
+	import { StoryState } from '$lib/stores/story-store.svelte';
 	import type { WorkspaceState } from '$lib/stores/workspace-store.svelte';
+	import type { StoryRef } from '$lib/story/types';
 	import { runViewTransition } from '$lib/util/view-transitions';
 	import { matches, shortcut } from '$lib/shortcuts/registry';
 	import type { Project } from '$lib/project/types';
@@ -38,6 +46,99 @@
 	let palette = $state<'commands' | 'entities' | null>(null);
 	let navigationTrigger: HTMLElement | null = null;
 	let previousFocusMode: boolean | undefined;
+
+	/**
+	 * The story graph for this project.
+	 *
+	 * Created once beside the session, loaded on mount, and fed the document on a
+	 * debounce so a graph rebuild can never be the thing that makes typing feel
+	 * slow. Everything downstream - the sidecar, the deck, the context bar - reads
+	 * from here.
+	 *
+	 * Reading `session` once at construction is deliberate: the route remounts
+	 * this shell with `{#key session.project.id}`, so one shell instance is always
+	 * one project, and a graph that followed a changing session would be a graph
+	 * for a project that is no longer open.
+	 */
+	const story = new StoryState(session.project.id, session.document);
+
+	let referencesTarget = $state<StoryRef | null>(null);
+	let renameTarget = $state<StoryRef | null>(null);
+	let dependencySource = $state<StoryRef | null>(null);
+	let branchRestored = false;
+
+	function goToScene(sceneId: string): void {
+		const heading = story.graph.headingOf(sceneId) ?? session.scenes.find((scene) => scene.id === sceneId)?.headingElementId;
+		if (heading) session.scrollToScene(heading);
+		workspace.setActiveScene(sceneId);
+	}
+
+	function openObject(ref: StoryRef): void {
+		story.select(ref);
+		if (!workspace.sidecarOpen) workspace.toggleSidecar();
+	}
+
+	function findReferences(ref: StoryRef): void {
+		referencesTarget = ref;
+	}
+
+	function startDependency(ref: StoryRef): void {
+		dependencySource = ref;
+		workspace.openDeck('dependencies');
+	}
+
+	/**
+	 * Open the main draft, or a branch, in the editor.
+	 *
+	 * The session flushes its pending save before switching, so nothing written
+	 * on either side is stranded. A branch that has gone missing falls back to
+	 * the main draft rather than leaving the editor pointing at nothing.
+	 */
+	async function switchBranch(branchId: string | null): Promise<void> {
+		if (branchId === story.activeBranchId && session.sink?.branchId === (branchId ?? null)) return;
+
+		if (branchId === null) {
+			let main = null;
+			try {
+				const stored = await documentsRepo.getDocument(session.project.documentId);
+				main = stored ? scriptDocumentSchema.parse(stored) : null;
+			} catch (error) {
+				logInternalError('story-load', error);
+			}
+			if (!main) {
+				session.notice = 'The main draft could not be opened.';
+				return;
+			}
+			if (!(await session.openDocumentSource(null, main))) {
+				session.notice = 'Save your current changes before switching drafts.';
+				return;
+			}
+		} else {
+			const branch = story.branches.find((candidate) => candidate.id === branchId);
+			if (!branch) {
+				story.setActiveBranch(null);
+				workspace.setActiveBranch(null);
+				return;
+			}
+			const sink: DocumentSink = {
+				kind: 'branch',
+				branchId: branch.id,
+				label: branch.name,
+				save: async (document) => {
+					await story.saveBranchDocument(branch.id, document);
+				}
+			};
+			if (!(await session.openDocumentSource(sink, branch.document))) {
+				session.notice = 'Save your current changes before switching drafts.';
+				return;
+			}
+		}
+
+		story.setActiveBranch(branchId);
+		workspace.setActiveBranch(branchId);
+		story.flushDocument(session.document);
+		session.notice = `Now editing ${session.sourceLabel}.`;
+	}
 
 	async function saveWorkspaceAndDocument(): Promise<boolean> {
 		try {
@@ -109,8 +210,20 @@
 			palette = palette === 'entities' ? null : 'entities';
 			return;
 		}
+		if (matches(event, shortcut('storyContext').chord)) {
+			event.preventDefault();
+			workspace.toggleSidecar();
+			return;
+		}
+		if (matches(event, shortcut('storyGraph').chord)) {
+			event.preventDefault();
+			workspace.openDeck('graph');
+			return;
+		}
 		if (event.key === 'Escape') {
-			if (workspace.navDrawerOpen) closeNavigation();
+			if (referencesTarget) referencesTarget = null;
+			else if (workspace.deckView) workspace.closeDeck();
+			else if (workspace.navDrawerOpen) closeNavigation();
 			else if (workspace.focusMode) toggleFocusMode();
 		}
 	}
@@ -223,6 +336,40 @@
 		if (workspace.persistenceError) session.notice = workspace.persistenceError;
 	});
 
+	/*
+	 * Feed the graph on a debounce.
+	 *
+	 * This effect reads `session.document`, which changes on every keystroke, and
+	 * hands it to `syncDocument`, which waits before assigning it. That is the
+	 * whole performance contract: the editor's update path never waits for a
+	 * graph rebuild, and the graph is never more than a moment behind the page.
+	 */
+	$effect(() => {
+		story.syncDocument(session.document);
+	});
+
+	/*
+	 * Restore the branch the writer left open, once, after branches have loaded.
+	 * A branch that has since been deleted falls back to the main draft rather
+	 * than leaving the editor pointing at a row that is not there.
+	 */
+	$effect(() => {
+		if (!story.loaded || branchRestored) return;
+		branchRestored = true;
+		const saved = workspace.activeBranchId;
+		if (!saved) return;
+		if (story.branches.some((branch) => branch.id === saved)) void switchBranch(saved);
+		else workspace.setActiveBranch(null);
+	});
+
+	$effect(() => {
+		// Keep the graph's selection in step with the caret while nothing is
+		// pinned, so panels opened from the nav describe where the writer is.
+		const sceneId = session.selection.sceneId;
+		if (!sceneId) return;
+		if (story.selection === null) story.select({ kind: 'scene', id: sceneId });
+	});
+
 	$effect(() => {
 		const focusMode = workspace.focusMode;
 		if (previousFocusMode === undefined) {
@@ -237,6 +384,7 @@
 	onMount(() => {
 		session.startSession();
 		void session.refreshSessionTotals();
+		void story.load();
 		const onBeforeUnload = (event: BeforeUnloadEvent) => {
 			if (
 				session.saveStatus === 'unsaved' ||
@@ -263,6 +411,7 @@
 			document.removeEventListener('visibilitychange', onVisibilityChange);
 			void session.endSession();
 			void workspace.dispose();
+			story.dispose();
 		};
 	});
 </script>
@@ -298,11 +447,37 @@
 			{/if}
 		{/if}
 
+		{#if !workspace.focusMode && workspace.writingMode === 'bound'}
+			<ActiveContextBar
+				{session}
+				{story}
+				sidecarOpen={workspace.sidecarOpen}
+				onopen={openObject}
+				ontogglesidecar={() => workspace.toggleSidecar()}
+				onopenbranches={() => workspace.openDeck('branches')}
+				onopendependencies={() => workspace.openDeck('dependencies')}
+			/>
+		{/if}
+
 		<div class="shell__body">
 			{#if workspace.writingMode === 'cards'}
 				<SceneCardBoard {session} {workspace} ondraftinserted={revealInsertedDraft} />
 			{:else}
 				<EditorPage {session} {workspace} zoom={workspace.zoom} />
+			{/if}
+
+			{#if workspace.sidecarOpen && !workspace.focusMode && workspace.writingMode === 'bound'}
+				<div class="shell__sidecar">
+					<ContextSidecar
+						{session}
+						{story}
+						onclose={() => workspace.toggleSidecar()}
+						ongoto={goToScene}
+						onfindreferences={findReferences}
+						oncreatedependency={startDependency}
+						onrename={(ref) => (renameTarget = ref)}
+					/>
+				</div>
 			{/if}
 
 			{#if workspace.inspectorOpen && !workspace.focusMode && workspace.writingMode === 'bound'}
@@ -313,8 +488,25 @@
 					onclick={() => workspace.closeInspector()}
 				></button>
 				<aside class="shell__inspector">
-					<InspectorPanel {session} {workspace} />
+					<InspectorPanel {session} {workspace} {story} onopenobject={openObject} />
 				</aside>
+			{/if}
+
+			<!-- The deck covers the page rather than replacing it, so the editor keeps
+			     its caret, its scroll position and its undo stack while the writer is
+			     away looking at the story. -->
+			{#if workspace.deckView && !workspace.focusMode && workspace.writingMode === 'bound'}
+				<StoryDeck
+					view={workspace.deckView}
+					{session}
+					{story}
+					{workspace}
+					ongoto={goToScene}
+					onopen={openObject}
+					onfindreferences={findReferences}
+					onswitchbranch={switchBranch}
+					{dependencySource}
+				/>
 			{/if}
 		</div>
 
@@ -379,12 +571,17 @@
 		context={{
 			session,
 			workspace,
+			story,
+			openObject,
+			findReferences,
 			hints: {
 				outline: shortcut('outline').display,
 				focusMode: shortcut('focusMode').display,
 				typewriter: shortcut('typewriter').display,
 				find: shortcut('find').display,
-				save: shortcut('save').display
+				save: shortcut('save').display,
+				storyContext: shortcut('storyContext').display,
+				storyGraph: shortcut('storyGraph').display
 			},
 			openDialog: (name) => {
 				if (name === 'print') workspace.openPreview();
@@ -404,6 +601,25 @@
 		{session}
 		onclose={() => workspace.closePreview()}
 		onhome={returnToDashboard}
+	/>
+{/if}
+
+{#if referencesTarget}
+	<ReferencesDialog
+		graph={story.graph}
+		target={referencesTarget}
+		onclose={() => (referencesTarget = null)}
+		onopen={openObject}
+		ongoto={goToScene}
+	/>
+{/if}
+
+{#if renameTarget}
+	<RenameEntityDialog
+		{session}
+		{story}
+		target={renameTarget}
+		onclose={() => (renameTarget = null)}
 	/>
 {/if}
 
@@ -454,6 +670,12 @@
 		background: var(--wash-floor) top center / 100% 560px no-repeat;
 	}
 
+	/* Below the lg breakpoint the sidecar would take a third of a phone, so it
+	   stays out of the way until there is room for it beside the page. */
+	.shell__sidecar {
+		display: none;
+	}
+
 	.shell__inspector {
 		position: fixed;
 		top: 0;
@@ -498,6 +720,12 @@
 			border-right: 1px solid color-mix(in srgb, var(--color-border-subtle) 70%, transparent);
 			min-height: 0;
 			overflow-y: auto;
+		}
+
+		.shell__sidecar {
+			display: block;
+			flex: none;
+			min-height: 0;
 		}
 
 		.shell__inspector {

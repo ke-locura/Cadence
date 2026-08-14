@@ -17,6 +17,17 @@ import {
 import { workspaceRecordSchema, type WorkspaceRecord } from '$lib/workspace/schema';
 import { filmographyEntrySchema, type FilmographyEntry } from '$lib/craft/filmography';
 import { beatSchema, storyThreadSchema, type Beat, type StoryThread } from '$lib/beats/types';
+import {
+	loreFactSchema,
+	propSchema,
+	sceneStateFactSchema,
+	storyDependencySchema,
+	type LoreFact,
+	type Prop,
+	type SceneStateFact,
+	type StoryDependency
+} from '$lib/story/types';
+import { storyBranchSchema, type StoryBranch } from '$lib/story/branches';
 
 const isoDatetime = z.iso.datetime();
 
@@ -87,6 +98,11 @@ export class CadenceDatabase extends Dexie {
 	filmography!: EntityTable<FilmographyEntry, 'id'>;
 	beats!: EntityTable<Beat, 'id'>;
 	threads!: EntityTable<StoryThread, 'id'>;
+	props!: EntityTable<Prop, 'id'>;
+	dependencies!: EntityTable<StoryDependency, 'id'>;
+	lore!: EntityTable<LoreFact, 'id'>;
+	sceneStates!: EntityTable<SceneStateFact, 'id'>;
+	branches!: EntityTable<StoryBranch, 'id'>;
 
 	constructor() {
 		super('cadence');
@@ -272,6 +288,48 @@ export class CadenceDatabase extends Dexie {
 			beats: 'id, projectId, sceneId, status, archivedAt, [projectId+status], [projectId+sceneId]',
 			threads: 'id, projectId'
 		});
+		/*
+		 * v9 adds the story graph: props, dependencies, lore, declared scene state
+		 * and narrative branches.
+		 *
+		 * Five tables rather than one graph table, deliberately. A single edge table
+		 * would have made every one of these queryable only by walking it, and it
+		 * would have put a prop's description and a branch's whole screenplay in the
+		 * same row shape. These are different kinds of fact with different lifetimes,
+		 * and they are indexed by the questions the product actually asks: a prop by
+		 * project, a dependency by either end, lore by subject, state by scene.
+		 *
+		 * Nothing here duplicates an existing entity. Scenes stay derived from the
+		 * canonical document, characters and locations stay derived from elements,
+		 * beats and threads stay in their own tables, annotations stay in comments.
+		 * These tables hold only the facts that had nowhere else to live.
+		 *
+		 * Branches are a whole `ScriptDocument` per row and never touch the canonical
+		 * document. That is what makes branching non-destructive: the main draft is
+		 * the same row it has always been, and an experiment cannot corrupt it.
+		 *
+		 * Purely additive. No existing table is touched and there is nothing to
+		 * backfill, because no project has any of this yet.
+		 */
+		this.version(9).stores({
+			projects: 'id, updatedAt, status, projectType, productionStage',
+			documents: 'id, projectId',
+			snapshots: 'id, documentId, projectId, createdAt',
+			sessions: 'id, projectId, startedAt',
+			notes: 'id, projectId',
+			comments:
+				'id, projectId, documentId, threadId, sceneId, elementId, status, parentId, createdAt, kind, [projectId+status], [projectId+documentId], [projectId+kind], [threadId+createdAt]',
+			workspaces: 'projectId, updatedAt',
+			entities: 'projectId, updatedAt',
+			filmography: '++id, projectId, completedAt, sortOrder',
+			beats: 'id, projectId, sceneId, status, archivedAt, [projectId+status], [projectId+sceneId]',
+			threads: 'id, projectId',
+			props: 'id, projectId, name, [projectId+name]',
+			dependencies: 'id, projectId, kind, status, [projectId+kind], [projectId+status]',
+			lore: 'id, projectId',
+			sceneStates: 'id, projectId, sceneId, [projectId+sceneId]',
+			branches: 'id, projectId, parentBranchId, updatedAt, [projectId+updatedAt]'
+		});
 	}
 }
 
@@ -292,5 +350,10 @@ export const validators = {
 	workspaceRecordSchema,
 	filmographyEntrySchema,
 	beatSchema,
-	storyThreadSchema
+	storyThreadSchema,
+	propSchema,
+	storyDependencySchema,
+	loreFactSchema,
+	sceneStateFactSchema,
+	storyBranchSchema
 };

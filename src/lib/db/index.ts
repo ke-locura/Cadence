@@ -9,4 +9,6 @@ export * as commentsRepo from './repositories/comments';
 export * as workspacesRepo from './repositories/workspaces';
 export * as filmographyRepo from './repositories/filmography';
 export * as beatsRepo from './repositories/beats';
+export * as storyRepo from './repositories/story';
+export * as branchesRepo from './repositories/branches';
 export * from '$lib/beats/types';

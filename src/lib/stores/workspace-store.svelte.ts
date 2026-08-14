@@ -5,11 +5,12 @@ import { nowIso } from '$lib/util/time';
 import { logInternalError, storageFailureMessage } from '$lib/util/logging';
 import {
 	createDefaultWorkspaceRecord,
+	type StoryDeckView,
 	type WorkspaceRecord,
 	type WorkspaceView
 } from '$lib/workspace/schema';
 
-export type { WorkspaceView } from '$lib/workspace/schema';
+export type { WorkspaceView, StoryDeckView } from '$lib/workspace/schema';
 
 const ZOOM_MIN = 0.7;
 const ZOOM_MAX = 1.5;
@@ -37,6 +38,9 @@ export class WorkspaceState {
 	boundScrollTop = $state(0);
 	cardScrollTop = $state(0);
 	collapsedSceneIds = $state<string[]>([]);
+	sidecarOpen = $state(true);
+	deckView = $state<StoryDeckView | null>(null);
+	activeBranchId = $state<string | null>(null);
 	lastPersistedAt = $state<string | null>(null);
 	persistenceError = $state<string | null>(null);
 
@@ -79,6 +83,9 @@ export class WorkspaceState {
 		this.boundScrollTop = record.boundScrollTop;
 		this.cardScrollTop = record.cardScrollTop;
 		this.collapsedSceneIds = [...record.collapsedSceneIds];
+		this.sidecarOpen = record.sidecarOpen;
+		this.deckView = record.deckView;
+		this.activeBranchId = record.activeBranchId;
 		this.lastPersistedAt = record.updatedAt;
 	}
 
@@ -104,6 +111,9 @@ export class WorkspaceState {
 			boundScrollTop: this.boundScrollTop,
 			cardScrollTop: this.cardScrollTop,
 			collapsedSceneIds: [...this.collapsedSceneIds],
+			sidecarOpen: this.sidecarOpen,
+			deckView: this.deckView,
+			activeBranchId: this.activeBranchId,
 			updatedAt: at
 		};
 	}
@@ -315,6 +325,44 @@ export class WorkspaceState {
 			return;
 		}
 		this.selectView('outline');
+	}
+
+	/**
+	 * Show or hide the contextual sidecar.
+	 *
+	 * Independent of the inspector, because they answer different questions. The
+	 * inspector is where the writer went looking for something; the sidecar is
+	 * what the screenplay is telling them about where the cursor already is.
+	 */
+	toggleSidecar(): void {
+		this.sidecarOpen = !this.sidecarOpen;
+		this.schedulePersist();
+	}
+
+	/**
+	 * Open a wide story surface over the page, or put it away.
+	 *
+	 * Asking for the deck that is already open closes it, so the same command
+	 * both opens and returns to the script. The editor is never unmounted - it is
+	 * covered - so the caret, the scroll position and the undo stack survive a
+	 * trip to the graph and back.
+	 */
+	openDeck(view: StoryDeckView): void {
+		this.deckView = this.deckView === view ? null : view;
+		this.navDrawerOpen = false;
+		this.schedulePersist();
+	}
+
+	closeDeck(): void {
+		if (this.deckView === null) return;
+		this.deckView = null;
+		this.schedulePersist();
+	}
+
+	setActiveBranch(branchId: string | null): void {
+		if (this.activeBranchId === branchId) return;
+		this.activeBranchId = branchId;
+		this.schedulePersist();
 	}
 
 	openNav(): void {

@@ -190,8 +190,17 @@
 	--color-indigo-soft: #8a34d0;
 
 	--color-text-primary: #201b29;
-	--color-text-secondary: #564d63;
-	--color-text-muted: #7b7189;
+	--color-text-secondary: #564d63; /* 7.8:1 on surface-1 */
+	/*
+	 * Muted is measured against the *background*, not against the lightest
+	 * surface, because that is where it is hardest to read. The previous value
+	 * cleared 4.5:1 on #fdfcfe and fell to 4.25:1 on the page itself, so every
+	 * quiet label sitting directly on the workspace - status bar readings, panel
+	 * eyebrows, timeline scales - was below the threshold. This clears it
+	 * everywhere: 5.1:1 on the background, 5.4:1 on surface-1, and still a clear
+	 * step down from secondary.
+	 */
+	--color-text-muted: #6f647e;
 	--color-text-inverse: #fdfcfe;
 
 	--color-success: #2f7050;

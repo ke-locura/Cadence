@@ -116,6 +116,18 @@ export const APP_SHORTCUTS: readonly Shortcut[] = [
 	define('typewriter', 'Typewriter mode', 'global', { mod: true, alt: true, key: 't' }),
 	define('outline', 'Show or hide the outline', 'global', { mod: true, alt: true, key: 'o' }),
 	/*
+	 * The story-graph pair joins the same Mod+Alt family as the outline and
+	 * typewriter toggles, because they are the same kind of gesture: show me a
+	 * different way of looking at what I am writing. Mod+Alt+I for the contextual
+	 * sidecar, Mod+Alt+G for the graph.
+	 */
+	define('storyContext', 'Show or hide story context', 'global', {
+		mod: true,
+		alt: true,
+		key: 'i'
+	}),
+	define('storyGraph', 'Open the story graph', 'global', { mod: true, alt: true, key: 'g' }),
+	/*
 	 * The two ways in by typing. Mod+K and Mod+P are what every editor a writer
 	 * has used binds these to, and Jakob's law says the cost of being clever here
 	 * is paid by the writer, not by us.
